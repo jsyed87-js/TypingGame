@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sanan's Typing Game</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <canvas id="hubBgCanvas" class="hub-bg-canvas" aria-hidden="true"></canvas>
+  <canvas id="seasonCanvas" class="season-canvas" aria-hidden="true"></canvas>
+  <div class="app-shell">
+    <!-- ==================== ARCADE HUB MAIN SCREEN ==================== -->
+    <main id="hubScreen">
+      <header class="hub-header">
+        <div class="brand-wrap">
+          <button id="appIconBtn" class="app-icon-btn" type="button" title="Click for a surprise!" aria-label="Sanan's Typing Game Icon Easter Egg">
+            <img src="assets/icon.png" alt="Sanan's Typing Game Icon" class="app-icon" width="52" height="52">
+          </button>
+          <div class="brand-block">
+            <h1 class="app-title">Sanan's Typing Game</h1>
+            <p class="app-subtitle">3 Action Typing Adventures • 100% Offline Arcade</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <button id="profileBtn" class="btn" type="button">Profile: Sanan</button>
+          <button id="seasonBtn" class="btn" type="button">Theme: Winter</button>
+          <button id="musicBtn" class="btn" type="button">Music</button>
+          <button id="statsBtn" class="btn" type="button">Stats &amp; Logs</button>
+          <button id="soundBtn" class="btn" type="button">Sound: ON</button>
+          <span id="versionBadge" class="version-badge" aria-label="Game Version">v1.0</span>
+        </div>
+      </header>
+
+      <section class="hub-strip" aria-label="Hero and Progress">
+        <div class="hero-banner-card">
+          <div class="hero-preview-wrap">
+            <canvas id="heroMiniCanvas" class="hero-mini-canvas" width="78" height="78" title="Click your hero to say hi!"></canvas>
+            <div>
+              <div class="hero-meta-label">Selected Hero</div>
+              <div id="hubHeroName" class="hero-meta-name">Sir Harrington</div>
+              <div id="hubHeroOutfit" class="hero-meta-outfit">Steel Plate Armor, Crimson Plume &amp; Royal Blue Cape</div>
+            </div>
+          </div>
+          <button id="openCarouselBtn" class="btn btn-gold" type="button">Character Select</button>
+        </div>
+
+        <div class="quick-stats-card">
+          <div class="stat-pill">
+            <span id="statBestWpm" class="stat-val">0</span>
+            <span class="stat-lbl">Best WPM</span>
+          </div>
+          <div class="stat-pill">
+            <span id="statTotalWords" class="stat-val">0</span>
+            <span class="stat-lbl">Words Typed</span>
+          </div>
+          <div class="stat-pill">
+            <span id="statAchievements" class="stat-val">0/8</span>
+            <span class="stat-lbl">Badges</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="games-grid" aria-label="Game Select">
+        <!-- GAME 1: VOLCANO PLATFORMER -->
+        <article class="game-card theme-volcano" data-hub-bg="platformer">
+          <div>
+            <span class="game-tag">Game 1 • 20 Levels</span>
+            <h2>Volcano Platformer</h2>
+            <canvas id="previewPlatformer" class="game-preview-canvas" width="340" height="176" aria-label="Volcano Platformer gameplay preview"></canvas>
+          </div>
+          <div>
+            <div id="bestPlatformer" class="game-best-row">Best: Not played yet</div>
+            <div class="diff-buttons">
+              <button class="diff-btn diff-easy" type="button" data-game="platformer" data-diff="easy">Easy</button>
+              <button class="diff-btn diff-hard" type="button" data-game="platformer" data-diff="hard">Hard</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- GAME 2: PYRAMID DUNGEON CRAWL -->
+        <article class="game-card theme-pyramid" data-hub-bg="dungeon">
+          <div>
+            <span class="game-tag">Game 2 • 20 Levels</span>
+            <h2>Pyramid Dungeon Crawl</h2>
+            <canvas id="previewDungeon" class="game-preview-canvas" width="340" height="176" aria-label="Pyramid Dungeon Crawl gameplay preview"></canvas>
+          </div>
+          <div>
+            <div id="bestDungeon" class="game-best-row">Best: Not played yet</div>
+            <div class="diff-buttons">
+              <button class="diff-btn diff-easy" type="button" data-game="dungeon" data-diff="easy">Easy</button>
+              <button class="diff-btn diff-hard" type="button" data-game="dungeon" data-diff="hard">Hard</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- GAME 3: STREET ALIEN FIGHTER -->
+        <article class="game-card theme-fighter" data-hub-bg="fighter">
+          <div>
+            <span class="game-tag">Game 3 • 20 Levels</span>
+            <h2>Street Alien Fighter</h2>
+            <canvas id="previewFighter" class="game-preview-canvas" width="340" height="176" aria-label="Street Alien Fighter gameplay preview"></canvas>
+          </div>
+          <div>
+            <div id="bestFighter" class="game-best-row">Best: Not played yet</div>
+            <div class="diff-buttons">
+              <button class="diff-btn diff-easy" type="button" data-game="fighter" data-diff="easy">Easy</button>
+              <button class="diff-btn diff-hard" type="button" data-game="fighter" data-diff="hard">Hard</button>
+              <button class="diff-btn diff-ultra" type="button" data-game="fighter" data-diff="ultra">Ultra</button>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- ==================== ACTIVE GAMEPLAY SCREEN ==================== -->
+    <section id="playScreen" class="play-screen hidden" aria-label="Gameplay">
+      <div class="play-topbar">
+        <div class="play-info-group">
+          <strong id="playGameLabel">Volcano Platformer</strong>
+          <span id="playDiffPill" class="pill pill-gold">EASY</span>
+          <span id="playLevelPill" class="pill pill-cyan">LVL 1 / 10</span>
+        </div>
+        <div class="play-info-group">
+          <span id="playWpmPill" class="pill">0 WPM</span>
+          <span id="playAccPill" class="pill">100% ACC</span>
+          <button id="toggleKbBtn" class="btn btn-sm" type="button">Keys: ON</button>
+          <button id="playSoundBtn" class="btn btn-sm" type="button">Sound: ON</button>
+          <button id="pauseBtn" class="btn btn-sm" type="button">Pause (Esc)</button>
+        </div>
+      </div>
+
+      <div id="wordPanel" class="word-panel">
+        <div id="wordLetters" class="word-letters" aria-live="polite"></div>
+        <div id="wordBanner" class="word-banner">Type the first letter to begin!</div>
+      </div>
+
+      <div class="stage-wrap">
+        <canvas id="gameCanvas" width="1120" height="520"></canvas>
+      </div>
+
+      <div id="keyboardHint" class="keyboard-hint" aria-hidden="true"></div>
+    </section>
+  </div>
+
+  <!-- ==================== SHARED KO OVERLAY (ALL 3 GAMES) ==================== -->
+  <div id="koOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="KO Screen">
+    <div class="overlay-card">
+      <h2 class="ko-title">KO</h2>
+      <p id="koSub" class="result-sub">You were knocked out! Ready for another run?</p>
+      <div class="result-stats">
+        <div class="stat-pill"><span id="koLevel" class="stat-val">1/10</span><span class="stat-lbl">Level</span></div>
+        <div class="stat-pill"><span id="koWpm" class="stat-val">0 WPM</span><span class="stat-lbl">Speed</span></div>
+        <div class="stat-pill"><span id="koAcc" class="stat-val">100%</span><span class="stat-lbl">Accuracy</span></div>
+      </div>
+      <div class="overlay-actions">
+        <button id="koRetryBtn" class="btn btn-gold" type="button">Retry (Level 1)</button>
+        <button id="koHubBtn" class="btn btn-primary" type="button">Back to Game Select</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VICTORY OVERLAY ==================== -->
+  <div id="victoryOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Victory Screen">
+    <div class="overlay-card">
+      <h2 class="victory-title">VICTORY!</h2>
+      <p id="victorySub" class="result-sub">Champion run!</p>
+      <div class="result-stats">
+        <div class="stat-pill"><span id="vicLevel" class="stat-val">10/10</span><span class="stat-lbl">Cleared</span></div>
+        <div class="stat-pill"><span id="vicWpm" class="stat-val">0 WPM</span><span class="stat-lbl">Speed</span></div>
+        <div class="stat-pill"><span id="vicAcc" class="stat-val">100%</span><span class="stat-lbl">Accuracy</span></div>
+      </div>
+      <div class="overlay-actions">
+        <button id="vicAgainBtn" class="btn btn-gold" type="button">Play Again</button>
+        <button id="vicHubBtn" class="btn btn-primary" type="button">Back to Game Select</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE OVERLAY ==================== -->
+  <div id="pauseOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Paused">
+    <div class="overlay-card">
+      <h2 style="margin-top:0;">PAUSED</h2>
+      <p class="result-sub">Take a breather! Your typing timer is paused.</p>
+      <div class="overlay-actions">
+        <button id="resumeBtn" class="btn btn-gold" type="button">Resume</button>
+        <button id="pauseRestartBtn" class="btn" type="button">Restart Level 1</button>
+        <button id="pauseHubBtn" class="btn btn-primary" type="button">Back to Game Select</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ROTATING CHARACTER SELECT CAROUSEL ==================== -->
+  <div id="carouselOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Character Select">
+    <div class="overlay-card overlay-card-wide">
+      <h2 style="margin:0 0 4px;">Character Select</h2>
+      <p style="margin:0; font-size:0.86rem; color:#94a3b8;">Spin the turntable with the arrows or Left/Right keys!</p>
+      <div class="carousel-stage">
+        <button id="carouselPrevBtn" class="btn carousel-arrow" type="button" aria-label="Previous Character">&lsaquo;</button>
+        <canvas id="carouselCanvas" class="carousel-canvas" width="540" height="260"></canvas>
+        <button id="carouselNextBtn" class="btn carousel-arrow" type="button" aria-label="Next Character">&rsaquo;</button>
+      </div>
+      <div class="carousel-info">
+        <div id="carouselRole" class="carousel-role">Armored Knight</div>
+        <div id="carouselName" class="carousel-name">Sir Harrington</div>
+        <div id="carouselOutfit" class="carousel-outfit">Outfit: Steel Plate Armor</div>
+        <span id="carouselBadge" class="carousel-badge is-equipped">EQUIPPED</span>
+      </div>
+      <div class="overlay-actions">
+        <button id="carouselSelectBtn" class="btn btn-gold" type="button">Choose Hero</button>
+        <button id="carouselCloseBtn" class="btn" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MULTI-PROFILE & SETTINGS MODAL ==================== -->
+  <div id="profileOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Player Profiles">
+    <div class="overlay-card overlay-card-wide modal-left">
+      <div class="modal-header-row">
+        <h2>Player Profiles &amp; Settings</h2>
+        <button id="profileCloseBtn" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <div id="profileList" class="profile-list"></div>
+      <div class="profile-create-row">
+        <input id="newProfileInput" class="text-input" type="text" maxlength="18" placeholder="New player name...">
+        <button id="createProfileBtn" class="btn btn-gold" type="button">Add Profile</button>
+      </div>
+
+      <div class="settings-row">
+        <label for="kbHintChk">Show Color-Coded Keyboard Hint while playing</label>
+        <input id="kbHintChk" type="checkbox" checked>
+      </div>
+      <div class="settings-row">
+        <label for="reducedMotionChk">Reduced Motion (disable screen shake)</label>
+        <input id="reducedMotionChk" type="checkbox">
+      </div>
+      <div class="settings-row" style="border-bottom:none; padding-top:12px;">
+        <span>Local Backup (Move profiles between computers)</span>
+        <div style="display:flex; gap:8px;">
+          <button id="exportBackupBtn" class="btn btn-sm" type="button">Export JSON</button>
+          <button id="importBackupBtn" class="btn btn-sm" type="button">Import JSON</button>
+          <input id="importBackupInput" class="hidden" type="file" accept=".json">
+        </div>
+      </div>
+      <div id="backupStatus" style="font-size:0.82rem; color:#4ade80; min-height:18px;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== STATS, ACHIEVEMENTS & RUN LOGS MODAL ==================== -->
+  <div id="statsOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Stats and Logs">
+    <div class="overlay-card overlay-card-wide modal-left">
+      <div class="modal-header-row">
+        <h2>Stats, Achievements &amp; Run Logs</h2>
+        <button id="statsCloseBtn" class="btn btn-sm" type="button">Close</button>
+      </div>
+      <p id="statsSummary" style="margin:0 0 12px; color:#38bdf8; font-weight:700;"></p>
+      <h3 style="margin:0 0 6px; font-size:1rem;">Achievements</h3>
+      <div id="achGrid" class="ach-grid"></div>
+      <h3 style="margin:14px 0 6px; font-size:1rem;">Recent Runs</h3>
+      <table class="logs-table">
+        <thead>
+          <tr><th>Game</th><th>Mode</th><th>Result</th><th>WPM</th><th>Acc</th></tr>
+        </thead>
+        <tbody id="logsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== INTEGRATED MUSIC SELECTION MODAL ==================== -->
+  <div id="musicOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Music Select">
+    <div class="overlay-card overlay-card-music modal-left">
+      <div class="modal-header-row">
+        <div>
+          <h2 style="margin:0;">Music Select</h2>
+          <p style="margin:2px 0 0; font-size:0.84rem; color:#94a3b8;">Preview &amp; pick your background track for each game — saved automatically!</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="musicStopBtn" class="btn btn-sm btn-danger" type="button">Stop Preview</button>
+          <button id="musicCloseBtn" class="btn btn-sm btn-gold" type="button">Done</button>
+        </div>
+      </div>
+
+      <div class="music-top-bar">
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <label class="music-toggle-lbl">
+            <input id="musicEnabledChk" type="checkbox" checked>
+            <span>Play Background Music in Games</span>
+          </label>
+          <div id="musicNowPlaying" class="music-now-playing">Click Play on any track to preview!</div>
+        </div>
+        <canvas id="musicVizCanvas" class="music-viz-canvas" width="220" height="38"></canvas>
+      </div>
+
+      <div id="musicStudioGrid" class="music-modal-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SEASONS & HOLIDAYS THEME MODAL ==================== -->
+  <div id="seasonOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Seasons and Holidays">
+    <div class="overlay-card overlay-card-music modal-left">
+      <div class="modal-header-row">
+        <div>
+          <h2 style="margin:0;">Seasons &amp; Holidays</h2>
+          <p id="seasonAutoInfo" style="margin:2px 0 0; font-size:0.84rem; color:#94a3b8;">Auto mode matches today's season or holiday!</p>
+        </div>
+        <button id="seasonCloseBtn" class="btn btn-sm btn-gold" type="button">Done</button>
+      </div>
+      <div id="seasonGrid" class="season-grid"></div>
+    </div>
+  </div>
+
+  <!-- Canonical SCRIPT_MANIFEST load order (verified by dev/verify.ps1) -->
+  <script defer src="js/core/namespace.js"></script>
+  <script defer src="js/core/contracts.js"></script>
+  <script defer src="js/core/event-bus.js"></script>
+  <script defer src="js/core/storage.js"></script>
+  <script defer src="js/core/audio.js"></script>
+  <script defer src="js/core/music.js"></script>
+  <script defer src="js/core/input.js"></script>
+  <script defer src="js/game/word-bank.js"></script>
+  <script defer src="js/game/typing-metrics.js"></script>
+  <script defer src="js/game/characters.js"></script>
+  <script defer src="js/game/sprites.js"></script>
+  <script defer src="js/game/platformer.js"></script>
+  <script defer src="js/game/dungeon.js"></script>
+  <script defer src="js/game/fighter.js"></script>
+  <script defer src="js/ui/keyboard-hint.js"></script>
+  <script defer src="js/ui/carousel.js"></script>
+  <script defer src="js/ui/seasons.js"></script>
+  <script defer src="js/ui/screens.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

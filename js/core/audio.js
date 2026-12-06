@@ -1,0 +1,250 @@
+'use strict';
+
+/**
+ * @fileoverview Zero-dependency procedural Web Audio API sound effects engine.
+ * Includes crisp arcade typing sounds, jumps, punches, trap hits, level fans,
+ * and a distinct player KO groaning sound.
+ */
+(function (global) {
+  const TG = global.TypingGame;
+
+  class AudioEngine {
+    constructor() {
+      /** @type {AudioContext|null} */
+      this._ctx = null;
+      this._muted = false;
+      this._volume = 0.7;
+    }
+
+    /**
+     * Sync audio settings from the active profile.
+     * @param {{muted: boolean, sfxVolume: number}} settings
+     */
+    applySettings(settings) {
+      if (!settings) return;
+      this._muted = Boolean(settings.muted);
+      this._volume = TG.Util.clamp(
+        typeof settings.sfxVolume === 'number' ? settings.sfxVolume : 0.7,
+        0,
+        1
+      );
+    }
+
+    /**
+     * Lazily create/resume AudioContext on first user interaction.
+     * @returns {AudioContext|null}
+     */
+    unlock() {
+      if (this._muted) return null;
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!this._ctx) {
+        try {
+          this._ctx = new AudioCtx();
+        } catch (_err) {
+          return null;
+        }
+      }
+      if (this._ctx.state === 'suspended') {
+        this._ctx.resume().catch(() => {});
+      }
+      return this._ctx;
+    }
+
+    /**
+     * Play a single synthesized oscillator tone.
+     * @param {Object} opts
+     */
+    _tone(opts) {
+      const ctx = this.unlock();
+      if (!ctx || this._muted || this._volume <= 0.001) return;
+
+      const now = ctx.currentTime + (opts.delay || 0);
+      const dur = opts.duration || 0.1;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = opts.type || 'square';
+      osc.frequency.setValueAtTime(opts.freq || 440, now);
+      if (opts.endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, opts.endFreq), now + dur);
+      }
+
+      const peak = (opts.gain || 0.18) * this._volume;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    /**
+     * Play short filtered white-noise burst (for impacts/punches/traps).
+     * @param {number} duration
+     * @param {number} [gainScale=0.2]
+     * @param {number} [cutoff=1200]
+     */
+    _noise(duration, gainScale, cutoff) {
+      const ctx = this.unlock();
+      if (!ctx || this._muted || this._volume <= 0.001) return;
+
+      const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = cutoff || 1200;
+
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      const peak = (gainScale || 0.2) * this._volume;
+      gain.gain.setValueAtTime(peak, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now);
+    }
+
+    playKeyHit(pitchStep) {
+      const step = TG.Util.clamp(pitchStep || 0, 0, 14);
+      const base = 360 * Math.pow(1.045, step);
+      this._tone({ type: 'triangle', freq: base, endFreq: base * 1.18, duration: 0.075, gain: 0.16 });
+    }
+
+    playJump() {
+      this._tone({ type: 'square', freq: 260, endFreq: 620, duration: 0.12, gain: 0.13 });
+    }
+
+    playStumble() {
+      this._tone({ type: 'sawtooth', freq: 180, endFreq: 95, duration: 0.14, gain: 0.17 });
+    }
+
+    playPunch() {
+      this._noise(0.07, 0.24, 1500);
+      this._tone({ type: 'triangle', freq: 220, endFreq: 75, duration: 0.09, gain: 0.22 });
+    }
+
+    playKick() {
+      this._noise(0.09, 0.26, 2200);
+      this._tone({ type: 'square', freq: 310, endFreq: 95, duration: 0.11, gain: 0.18 });
+    }
+
+    playWhipSnap() {
+      this._tone({ type: 'triangle', freq: 240, endFreq: 780, duration: 0.08, gain: 0.16 });
+      this._noise(0.08, 0.3, 3200);
+      this._tone({ type: 'square', freq: 520, endFreq: 130, duration: 0.09, delay: 0.05, gain: 0.17 });
+    }
+
+    playRocketRam() {
+      this._tone({ type: 'sawtooth', freq: 190, endFreq: 540, duration: 0.22, gain: 0.15 });
+      this._noise(0.16, 0.34, 950);
+      this._tone({ type: 'triangle', freq: 260, endFreq: 58, duration: 0.22, delay: 0.18, gain: 0.26 });
+    }
+
+    playEnemyHit() {
+      this._noise(0.11, 0.28, 900);
+      this._tone({ type: 'sawtooth', freq: 150, endFreq: 55, duration: 0.15, gain: 0.22 });
+    }
+
+    playTrapHit() {
+      this._noise(0.14, 0.3, 1100);
+      this._tone({ type: 'sawtooth', freq: 240, endFreq: 70, duration: 0.18, gain: 0.22 });
+    }
+
+    playDodge() {
+      this._tone({ type: 'triangle', freq: 420, endFreq: 740, duration: 0.09, gain: 0.15 });
+    }
+
+    playAlienDown() {
+      this._tone({ type: 'sawtooth', freq: 340, endFreq: 110, duration: 0.26, gain: 0.16 });
+      this._tone({ type: 'square', freq: 220, endFreq: 80, duration: 0.28, delay: 0.07, gain: 0.11 });
+    }
+
+    /**
+     * Playful classic retro arcade "wah-wah-waaaah" KO jingle for Pyramid Dungeon Crawl!
+     */
+    playDungeonKO() {
+      const notes = [
+        { freq: 392.0, endFreq: 380.0, delay: 0.0, dur: 0.16 },   // G4
+        { freq: 369.99, endFreq: 358.0, delay: 0.17, dur: 0.16 }, // F#4
+        { freq: 349.23, endFreq: 338.0, delay: 0.34, dur: 0.16 }, // F4
+        { freq: 329.63, endFreq: 255.0, delay: 0.51, dur: 0.42 }  // E4 slide down!
+      ];
+      notes.forEach((n) => {
+        this._tone({ type: 'triangle', freq: n.freq, endFreq: n.endFreq, delay: n.delay, duration: n.dur, gain: 0.22 });
+        this._tone({ type: 'square', freq: n.freq * 0.5, endFreq: n.endFreq * 0.5, delay: n.delay, duration: n.dur, gain: 0.07 });
+      });
+    }
+
+    /**
+     * Dramatic lava sizzle + classic retro downward KO chime for Volcano Platformer!
+     */
+    playLavaKO() {
+      this._noise(0.28, 0.22, 1800);
+      this._tone({ type: 'triangle', freq: 440, endFreq: 196, duration: 0.22, delay: 0.05, gain: 0.18 });
+      this._tone({ type: 'square', freq: 330, endFreq: 146, duration: 0.34, delay: 0.22, gain: 0.14 });
+    }
+
+    /**
+     * Crisp retro arcade Fighter KO: punchy "OOF!" knockdown thud + comical dizzy fall slide.
+     */
+    playPlayerGroan() {
+      this._noise(0.14, 0.26, 750);
+      this._tone({ type: 'triangle', freq: 290, endFreq: 145, duration: 0.18, delay: 0.0, gain: 0.24 });
+      this._tone({ type: 'sine', freq: 520, endFreq: 185, duration: 0.45, delay: 0.14, gain: 0.18 });
+      this._tone({ type: 'triangle', freq: 130, endFreq: 68, duration: 0.14, delay: 0.52, gain: 0.2 });
+    }
+
+    playLevelClear() {
+      const notes = [440, 554.37, 659.25, 880];
+      notes.forEach((f, idx) => {
+        this._tone({ type: 'square', freq: f, duration: 0.12, delay: idx * 0.075, gain: 0.13 });
+      });
+    }
+
+    playRetypeAlert() {
+      this._tone({ type: 'square', freq: 620, duration: 0.08, delay: 0, gain: 0.14 });
+      this._tone({ type: 'square', freq: 840, duration: 0.12, delay: 0.09, gain: 0.14 });
+    }
+
+    playVictory() {
+      const melody = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      const delays = [0, 0.09, 0.18, 0.28, 0.42, 0.52];
+      const durs = [0.09, 0.09, 0.09, 0.14, 0.09, 0.28];
+      melody.forEach((f, i) => {
+        this._tone({ type: 'square', freq: f, duration: durs[i], delay: delays[i], gain: 0.14 });
+      });
+    }
+
+    playClick() {
+      this._tone({ type: 'triangle', freq: 520, endFreq: 660, duration: 0.05, gain: 0.12 });
+    }
+
+    playCarouselSpin() {
+      this._tone({ type: 'triangle', freq: 320, endFreq: 540, duration: 0.09, gain: 0.13 });
+    }
+
+    playIconEasterEgg(comboCount) {
+      const boost = Math.pow(1.06, Math.min(comboCount || 0, 8));
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, idx) => {
+        this._tone({ type: 'triangle', freq: f * boost, duration: 0.085, delay: idx * 0.045, gain: 0.15 });
+      });
+    }
+  }
+
+  TG.Core.AudioEngine = AudioEngine;
+  TG.Core.audio = new AudioEngine();
+})(window);

@@ -1,0 +1,28 @@
+/* Design tokens for Sanan's Typing Game (100% offline system typography) */
+:root {
+  --bg-deep: #0b1120;
+  --bg-surface: #131c31;
+  --bg-card: #1b2640;
+  --bg-card-hover: #223052;
+  --border-subtle: rgba(148, 163, 184, 0.22);
+  --border-strong: rgba(148, 163, 184, 0.42);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --accent-gold: #facc15;
+  --accent-orange: #f97316;
+  --accent-red: #ef4444;
+  --accent-green: #22c55e;
+  --accent-cyan: #38bdf8;
+  --accent-purple: #a855f7;
+
+  --font-ui: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.36);
+}

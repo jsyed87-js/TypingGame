@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sanan's Typing Game — Automated Test Suite</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    h1 { margin-top: 0; color: #facc15; }
+    #testReport { max-width: 860px; }
+  </style>
+</head>
+<body>
+  <h1>Sanan's Typing Game — Unit &amp; Integration Test Suite</h1>
+  <div id="testReport">Running tests...</div>
+
+  <!-- Canonical SCRIPT_MANIFEST load order (excluding js/main.js) -->
+  <script src="../js/core/namespace.js"></script>
+  <script src="../js/core/contracts.js"></script>
+  <script src="../js/core/event-bus.js"></script>
+  <script src="../js/core/storage.js"></script>
+  <script src="../js/core/audio.js"></script>
+  <script src="../js/core/music.js"></script>
+  <script src="../js/core/input.js"></script>
+  <script src="../js/game/word-bank.js"></script>
+  <script src="../js/game/typing-metrics.js"></script>
+  <script src="../js/game/characters.js"></script>
+  <script src="../js/game/sprites.js"></script>
+  <script src="../js/game/platformer.js"></script>
+  <script src="../js/game/dungeon.js"></script>
+  <script src="../js/game/fighter.js"></script>
+  <script src="../js/ui/keyboard-hint.js"></script>
+  <script src="../js/ui/carousel.js"></script>
+  <script src="../js/ui/seasons.js"></script>
+  <script src="../js/ui/screens.js"></script>
+
+  <script src="test-harness.js"></script>
+  <script src="game.test.js"></script>
+</body>
+</html>

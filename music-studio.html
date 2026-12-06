@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sanan's Typing Game — Music Audition Studio</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .studio-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .track-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .track-card {
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .track-card.is-playing {
+      border-color: var(--accent-gold);
+      background: rgba(250, 204, 21, 0.1);
+    }
+    .track-card.is-picked {
+      border-color: var(--accent-green);
+    }
+    .track-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .track-code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--accent-cyan);
+    }
+    .track-name {
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .track-vibe {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      line-height: 1.35;
+    }
+    .track-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .track-actions .btn {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 0.84rem;
+    }
+    .viz-bar-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      margin-bottom: 14px;
+    }
+    #vizCanvas {
+      width: 260px;
+      height: 44px;
+      background: #090f1f;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+    }
+    .picks-banner {
+      margin-top: 16px;
+      padding: 14px 18px;
+      background: var(--bg-surface);
+      border: 2px solid var(--accent-cyan);
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 960px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hub-header">
+      <div class="brand-wrap">
+        <img src="assets/icon.png" alt="Sanan's Typing Game Icon" class="app-icon" width="52" height="52">
+        <div class="brand-block">
+          <h1 class="app-title">Music Audition Studio</h1>
+          <p class="app-subtitle">Listen to 3 retro 16-bit tracks per game &amp; pick your favorites!</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <button id="stopAllBtn" class="btn btn-danger" type="button">Stop Music</button>
+        <a href="index.html" class="btn btn-primary" style="text-decoration:none;">Back to Game</a>
+      </div>
+    </header>
+
+    <div class="viz-bar-wrap">
+      <div>
+        <div style="font-size:0.78rem; color:#94a3b8; text-transform:uppercase; font-weight:800;">Now Playing</div>
+        <div id="nowPlayingText" style="font-size:1.15rem; font-weight:800; color:#facc15;">Press any Play button below to preview!</div>
+      </div>
+      <canvas id="vizCanvas" width="260" height="44"></canvas>
+    </div>
+
+    <div id="studioGrid" class="studio-grid"></div>
+
+    <div class="picks-banner">
+      <div>
+        <div style="font-size:0.78rem; color:#38bdf8; font-weight:800; text-transform:uppercase;">Your Current Picks</div>
+        <div id="picksSummary" style="font-family:var(--font-mono); font-size:0.98rem; font-weight:700; margin-top:2px;">
+          Volcano: (none) | Pyramid: (none) | Fighter: (none)
+        </div>
+      </div>
+      <div style="font-size:0.86rem; color:#cbd5e1;">Tell me your 3 track codes (like <strong>V1, P1, F2</strong>) and I'll put them straight into the game!</div>
+    </div>
+  </div>
+
+  <script>
+  'use strict';
+
+  (function () {
+    // Convert MIDI note number to frequency in Hz
+    function midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    // 9 original 16-bit procedural chiptune tracks (3 per game)
+    const CATALOG = [
+      {
+        gameId: 'platformer',
+        gameTitle: 'Game 1: Volcano Platformer',
+        themeClass: 'theme-volcano',
+        tracks: [
+          {
+            id: 'V1',
+            name: 'Magma Rush',
+            vibe: 'Fast, heroic 16-bit arcade platformer anthem with punchy lead & driving bass.',
+            bpm: 152,
+            leadWave: 'square',
+            bassWave: 'triangle',
+            lead: [64,0,67,69, 71,0,69,67, 64,67,71,76, 74,0,71,0, 72,0,71,69, 67,0,64,62, 64,67,69,71, 64,0,0,0],
+            bass: [40,40,52,40, 43,43,55,43, 45,45,57,45, 47,47,59,47, 48,48,60,48, 43,43,55,43, 45,45,47,47, 40,40,52,40],
+            drums: [1,0,3,0, 2,0,3,1, 1,0,3,0, 2,0,3,2, 1,0,3,0, 2,0,3,1, 1,1,2,0, 2,3,2,0]
+          },
+          {
+            id: 'V2',
+            name: 'Lava Climb',
+            vibe: 'Intense, urgent rising-lava chase theme in dramatic minor key.',
+            bpm: 162,
+            leadWave: 'sawtooth',
+            bassWave: 'square',
+            lead: [69,72,76,72, 74,71,69,0, 69,72,77,76, 74,0,72,71, 69,0,64,68, 69,72,76,79, 81,79,76,74, 76,0,0,0],
+            bass: [45,0,45,45, 43,0,43,43, 41,0,41,41, 40,0,40,44, 45,0,45,45, 48,0,48,48, 41,0,43,0, 40,40,44,44],
+            drums: [1,3,1,3, 2,3,1,3, 1,3,1,3, 2,3,2,3, 1,3,1,3, 2,3,1,3, 1,1,2,1, 2,2,2,3]
+          },
+          {
+            id: 'V3',
+            name: 'Retro Adventure',
+            vibe: 'Upbeat, bouncy classic Mario-style retro platformer groove!',
+            bpm: 138,
+            leadWave: 'square',
+            bassWave: 'triangle',
+            lead: [72,0,76,0, 79,0,76,72, 74,77,81,77, 79,0,0,0, 76,79,84,0, 81,79,76,74, 72,74,76,79, 72,0,0,0],
+            bass: [48,0,55,0, 48,0,55,0, 50,0,57,0, 55,0,50,0, 48,0,52,0, 53,0,57,0, 55,0,50,55, 48,0,55,48],
+            drums: [1,0,3,0, 2,0,3,0, 1,0,3,1, 2,0,3,0, 1,0,3,0, 2,0,3,0, 1,0,2,0, 1,2,3,0]
+          }
+        ]
+      },
+      {
+        gameId: 'dungeon',
+        gameTitle: 'Game 2: Pyramid Dungeon Crawl',
+        themeClass: 'theme-pyramid',
+        tracks: [
+          {
+            id: 'P1',
+            name: "Pharaoh's Tomb",
+            vibe: 'Classic mysterious Egyptian desert-pyramid scale with tribal drum beat.',
+            bpm: 126,
+            leadWave: 'triangle',
+            bassWave: 'sawtooth',
+            // E Phrygian Dominant (E F G# A B C D) = instant ancient Egypt pyramid sound!
+            lead: [64,0,65,68, 69,0,68,65, 64,0,68,71, 72,71,68,0, 76,0,72,71, 69,68,65,64, 65,68,69,68, 64,0,0,0],
+            bass: [40,0,40,47, 40,0,41,40, 40,0,40,47, 45,0,44,40, 40,0,40,47, 41,0,40,0, 41,0,44,0, 40,0,40,0],
+            drums: [1,0,0,1, 2,0,1,0, 1,0,3,1, 2,0,3,0, 1,0,0,1, 2,0,1,1, 1,0,2,0, 1,2,1,0]
+          },
+          {
+            id: 'P2',
+            name: 'Trap Runner',
+            vibe: 'Thrilling, fast-paced pyramid trap-dodging adventure chase!',
+            bpm: 150,
+            leadWave: 'square',
+            bassWave: 'triangle',
+            lead: [62,65,69,0, 70,69,65,62, 61,64,69,73, 74,0,69,0, 74,77,76,74, 70,69,65,62, 64,65,69,73, 74,0,0,0],
+            bass: [38,38,45,38, 46,46,53,46, 45,45,52,45, 38,38,45,38, 46,46,48,48, 50,50,45,45, 43,43,45,45, 38,38,45,38],
+            drums: [1,3,1,3, 2,3,1,0, 1,3,1,3, 2,3,2,0, 1,3,1,3, 2,3,1,3, 1,2,1,2, 2,2,1,0]
+          },
+          {
+            id: 'P3',
+            name: 'Golden Crypt',
+            vibe: 'Sneaky, cool treasure-hunter dungeon groove with echoing crystal chimes.',
+            bpm: 118,
+            leadWave: 'sine',
+            bassWave: 'triangle',
+            lead: [76,71,68,71, 77,72,69,72, 76,71,68,64, 65,68,71,0, 80,76,71,76, 81,77,72,77, 76,72,71,68, 64,0,0,0],
+            bass: [40,0,0,47, 41,0,0,48, 40,0,44,47, 41,0,40,0, 40,0,0,47, 45,0,0,52, 44,0,47,0, 40,0,0,0],
+            drums: [1,0,3,0, 0,0,3,0, 1,0,3,0, 2,0,3,0, 1,0,3,0, 0,1,3,0, 1,0,2,3, 1,0,3,0]
+          }
+        ]
+      },
+      {
+        gameId: 'fighter',
+        gameTitle: 'Game 3: Street Alien Fighter',
+        themeClass: 'theme-fighter',
+        tracks: [
+          {
+            id: 'F1',
+            name: 'Midnight Street Brawl',
+            vibe: 'High-energy 90s arcade street-fighter synth-rock with heavy punchy drums!',
+            bpm: 158,
+            leadWave: 'sawtooth',
+            bassWave: 'sawtooth',
+            lead: [64,0,64,67, 69,0,67,64, 62,0,64,0, 59,0,62,64, 64,0,67,71, 72,0,71,69, 67,69,71,74, 76,0,0,0],
+            bass: [40,40,40,43, 45,45,43,40, 38,38,40,40, 35,35,38,40, 40,40,43,43, 48,48,47,45, 43,43,47,47, 40,40,52,40],
+            drums: [1,0,3,1, 2,0,3,0, 1,1,3,0, 2,0,3,2, 1,0,3,1, 2,0,3,0, 1,1,2,1, 2,2,2,0]
+          },
+          {
+            id: 'F2',
+            name: 'Cosmic Invaders',
+            vibe: 'Electric retro sci-fi alien synthwave with fast laser arpeggios!',
+            bpm: 146,
+            leadWave: 'square',
+            bassWave: 'sawtooth',
+            lead: [72,75,79,84, 79,75,72,79, 70,74,77,82, 77,74,70,77, 68,72,75,80, 75,72,68,75, 67,71,74,79, 84,0,79,0],
+            bass: [36,48,36,48, 36,48,36,48, 34,46,34,46, 34,46,34,46, 32,44,32,44, 32,44,32,44, 31,43,31,43, 36,48,36,48],
+            drums: [1,3,3,3, 2,3,1,3, 1,3,3,3, 2,3,2,3, 1,3,3,3, 2,3,1,3, 1,3,2,3, 2,2,3,3]
+          },
+          {
+            id: 'F3',
+            name: 'Boss Knockdown',
+            vibe: 'Heavy, epic showdown theme built for fighting the Level 20 Giant Alien Boss!',
+            bpm: 166,
+            leadWave: 'sawtooth',
+            bassWave: 'square',
+            lead: [62,0,62,65, 68,0,65,62, 69,0,68,65, 62,0,61,0, 74,0,74,77, 80,0,77,74, 81,79,77,74, 73,0,74,0],
+            bass: [38,38,38,41, 44,44,41,38, 45,45,44,41, 38,38,37,37, 38,38,38,41, 44,44,41,38, 45,45,43,41, 37,37,38,38],
+            drums: [1,1,3,1, 2,0,1,1, 1,1,3,1, 2,2,1,2, 1,1,3,1, 2,0,1,1, 1,2,1,2, 2,2,2,2]
+          }
+        ]
+      }
+    ];
+
+    let ctx = null;
+    let timerId = null;
+    let currentTrack = null;
+    let stepIdx = 0;
+    const picks = { platformer: null, dungeon: null, fighter: null };
+    const barHeights = new Array(16).fill(4);
+
+    function ensureCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+
+    function playNote(freq, dur, wave, vol) {
+      const ac = ensureCtx();
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function playDrum(kind) {
+      const ac = ensureCtx();
+      const now = ac.currentTime;
+      if (kind === 1) {
+        // Kick
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+        osc.connect(g);
+        g.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      } else if (kind === 2 || kind === 3) {
+        // Snare (2) or Hi-Hat (3)
+        const dur = kind === 2 ? 0.09 : 0.035;
+        const len = Math.floor(ac.sampleRate * dur);
+        const buf = ac.createBuffer(1, len, ac.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        const filt = ac.createBiquadFilter();
+        filt.type = kind === 2 ? 'bandpass' : 'highpass';
+        filt.frequency.value = kind === 2 ? 1600 : 6000;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(kind === 2 ? 0.15 : 0.06, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(ac.destination);
+        src.start(now);
+      }
+    }
+
+    function stopMusic() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      currentTrack = null;
+      document.getElementById('nowPlayingText').textContent = 'Stopped — press any Play button to preview!';
+      updateCardStates();
+    }
+
+    function startTrack(track) {
+      if (currentTrack && currentTrack.id === track.id) {
+        stopMusic();
+        return;
+      }
+      stopMusic();
+      ensureCtx();
+      currentTrack = track;
+      stepIdx = 0;
+      document.getElementById('nowPlayingText').textContent = track.id + ' — ' + track.name + ' (' + track.bpm + ' BPM)';
+      updateCardStates();
+
+      const stepMs = (60 / track.bpm / 2) * 1000; // 8th notes
+      const tick = () => {
+        if (!currentTrack) return;
+        const i = stepIdx % currentTrack.lead.length;
+        const leadMidi = currentTrack.lead[i];
+        const bassMidi = currentTrack.bass[i];
+        const drum = currentTrack.drums[i];
+        const durSec = (stepMs / 1000) * 0.88;
+
+        if (leadMidi > 0) playNote(midiToFreq(leadMidi), durSec, currentTrack.leadWave, 0.11);
+        if (bassMidi > 0) playNote(midiToFreq(bassMidi), durSec * 0.95, currentTrack.bassWave, 0.12);
+        if (drum > 0) playDrum(drum);
+
+        // Bounce visualizer bars
+        for (let b = 0; b < barHeights.length; b++) {
+          const boost = (leadMidi > 0 && b % 3 === i % 3) ? 32 : (drum === 1 && b < 4 ? 36 : 10 + Math.random() * 14);
+          barHeights[b] = Math.min(40, boost);
+        }
+        stepIdx += 1;
+      };
+
+      tick();
+      timerId = setInterval(tick, stepMs);
+    }
+
+    function updateCardStates() {
+      const cards = document.querySelectorAll('.track-card');
+      cards.forEach((card) => {
+        const tid = card.getAttribute('data-track');
+        const gid = card.getAttribute('data-game');
+        const playing = Boolean(currentTrack && currentTrack.id === tid);
+        const picked = picks[gid] === tid;
+        card.classList.toggle('is-playing', playing);
+        card.classList.toggle('is-picked', picked);
+        const playBtn = card.querySelector('.js-play');
+        const pickBtn = card.querySelector('.js-pick');
+        playBtn.textContent = playing ? 'Stop' : 'Play';
+        pickBtn.textContent = picked ? 'Picked!' : 'Pick This';
+      });
+      document.getElementById('picksSummary').textContent =
+        'Volcano: ' + (picks.platformer || '(none)') +
+        '  |  Pyramid: ' + (picks.dungeon || '(none)') +
+        '  |  Fighter: ' + (picks.fighter || '(none)');
+    }
+
+    // Build cards safely with DOM APIs
+    const grid = document.getElementById('studioGrid');
+    for (let g = 0; g < CATALOG.length; g++) {
+      const group = CATALOG[g];
+      const col = document.createElement('section');
+      col.className = 'game-card ' + group.themeClass;
+
+      const h2 = document.createElement('h2');
+      h2.textContent = group.gameTitle;
+      col.appendChild(h2);
+
+      const list = document.createElement('div');
+      list.className = 'track-list';
+
+      for (let t = 0; t < group.tracks.length; t++) {
+        const tr = group.tracks[t];
+        const card = document.createElement('div');
+        card.className = 'track-card';
+        card.setAttribute('data-track', tr.id);
+        card.setAttribute('data-game', group.gameId);
+
+        const head = document.createElement('div');
+        head.className = 'track-head';
+        const name = document.createElement('span');
+        name.className = 'track-name';
+        name.textContent = tr.name;
+        const code = document.createElement('span');
+        code.className = 'track-code';
+        code.textContent = tr.id;
+        head.appendChild(name);
+        head.appendChild(code);
+
+        const vibe = document.createElement('div');
+        vibe.className = 'track-vibe';
+        vibe.textContent = tr.vibe;
+
+        const actions = document.createElement('div');
+        actions.className = 'track-actions';
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'btn btn-gold js-play';
+        playBtn.textContent = 'Play';
+        playBtn.addEventListener('click', () => startTrack(tr));
+
+        const pickBtn = document.createElement('button');
+        pickBtn.type = 'button';
+        pickBtn.className = 'btn btn-primary js-pick';
+        pickBtn.textContent = 'Pick This';
+        pickBtn.addEventListener('click', () => {
+          picks[group.gameId] = tr.id;
+          updateCardStates();
+        });
+
+        actions.appendChild(playBtn);
+        actions.appendChild(pickBtn);
+        card.appendChild(head);
+        card.appendChild(vibe);
+        card.appendChild(actions);
+        list.appendChild(card);
+      }
+
+      col.appendChild(list);
+      grid.appendChild(col);
+    }
+
+    document.getElementById('stopAllBtn').addEventListener('click', stopMusic);
+
+    // Retro bar visualizer loop
+    const viz = document.getElementById('vizCanvas');
+    const vctx = viz.getContext('2d');
+    function drawViz() {
+      vctx.fillStyle = '#090f1f';
+      vctx.fillRect(0, 0, viz.width, viz.height);
+      for (let i = 0; i < barHeights.length; i++) {
+        barHeights[i] = Math.max(4, barHeights[i] * (currentTrack ? 0.91 : 0.82));
+        const h = Math.round(barHeights[i]);
+        vctx.fillStyle = currentTrack ? (i % 2 === 0 ? '#facc15' : '#38bdf8') : '#334155';
+        vctx.fillRect(6 + i * 15.5, 42 - h, 11, h);
+      }
+      requestAnimationFrame(drawViz);
+    }
+    drawViz();
+  })();
+  </script>
+</body>
+</html>

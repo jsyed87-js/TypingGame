@@ -1,0 +1,1840 @@
+'use strict';
+
+/**
+ * @fileoverview Screen controller for Sanan's Typing Game.
+ * Manages Arcade Hub, Rotating Character Select Carousel, Active Gameplay Loop,
+ * Shared Dimmed KO Overlay, Victory Overlay, Pause Overlay, and Multi-Profile Stats/Logs Modal.
+ * Zero unsafe .innerHTML assignments — uses safe DOM builders everywhere.
+ */
+(function (global) {
+  const TG = global.TypingGame;
+
+  const GAME_TITLES = {
+    platformer: 'Volcano Platformer',
+    dungeon: 'Pyramid Dungeon Crawl',
+    fighter: 'Street Alien Fighter'
+  };
+
+  class AppController {
+    constructor() {
+      this._els = this._queryElements();
+      this._activeGame = null;
+      this._activeGameId = null;
+      this._activeDifficulty = null;
+      this._paused = false;
+      this._rafId = null;
+      this._lastTs = 0;
+      this._hubMiniRaf = null;
+      this._hubMiniTime = 0;
+      this._hubHeroAction = null;
+      this._hubHeroTimer = 0;
+      this._hubHeroCycle = 0;
+      this._hubHeroSparks = [];
+      this._hubBgScene = null;
+      this._musicVizRaf = null;
+      this._iconClickCount = 0;
+      this._viewW = 1120;
+      this._lastCssW = 0;
+      this._lastCssH = 0;
+      this._lastRenderedWord = '';
+      this._lastRenderedCharIdx = -1;
+
+      this._carousel = new TG.UI.CharacterCarousel({
+        canvas: this._els.carouselCanvas,
+        nameEl: this._els.carouselName,
+        roleEl: this._els.carouselRole,
+        outfitEl: this._els.carouselOutfit,
+        badgeEl: this._els.carouselBadge,
+        selectBtn: this._els.carouselSelectBtn
+      });
+
+      this._keyboardHint = new TG.UI.KeyboardHint(this._els.keyboardHint);
+      this._seasons = new TG.UI.Seasons.SeasonEffects(this._els.seasonCanvas);
+      this._bindEvents();
+      this._applyProfileToUI();
+      this._showHub();
+      this._bindMenuMusicAutoUnlock();
+    }
+
+    _queryElements() {
+      const id = (s) => document.getElementById(s);
+      return {
+        versionBadge: id('versionBadge'),
+        hubScreen: id('hubScreen'),
+        playScreen: id('playScreen'),
+
+        // Hub controls
+        hubBgCanvas: id('hubBgCanvas'),
+        appIconBtn: id('appIconBtn'),
+        profileBtn: id('profileBtn'),
+        seasonBtn: id('seasonBtn'),
+        musicBtn: id('musicBtn'),
+        statsBtn: id('statsBtn'),
+        soundBtn: id('soundBtn'),
+        heroMiniCanvas: id('heroMiniCanvas'),
+        hubHeroName: id('hubHeroName'),
+        hubHeroOutfit: id('hubHeroOutfit'),
+        openCarouselBtn: id('openCarouselBtn'),
+        statBestWpm: id('statBestWpm'),
+        statTotalWords: id('statTotalWords'),
+        statAchievements: id('statAchievements'),
+        bestPlatformer: id('bestPlatformer'),
+        bestDungeon: id('bestDungeon'),
+        bestFighter: id('bestFighter'),
+        previewPlatformer: id('previewPlatformer'),
+        previewDungeon: id('previewDungeon'),
+        previewFighter: id('previewFighter'),
+
+        // Gameplay HUD
+        playGameLabel: id('playGameLabel'),
+        playDiffPill: id('playDiffPill'),
+        playLevelPill: id('playLevelPill'),
+        playWpmPill: id('playWpmPill'),
+        playAccPill: id('playAccPill'),
+        toggleKbBtn: id('toggleKbBtn'),
+        playSoundBtn: id('playSoundBtn'),
+        pauseBtn: id('pauseBtn'),
+        wordPanel: id('wordPanel'),
+        wordLetters: id('wordLetters'),
+        wordBanner: id('wordBanner'),
+        gameCanvas: id('gameCanvas'),
+        keyboardHint: id('keyboardHint'),
+
+        // Overlays
+        koOverlay: id('koOverlay'),
+        koSub: id('koSub'),
+        koLevel: id('koLevel'),
+        koWpm: id('koWpm'),
+        koAcc: id('koAcc'),
+        koRetryBtn: id('koRetryBtn'),
+        koHubBtn: id('koHubBtn'),
+
+        victoryOverlay: id('victoryOverlay'),
+        victorySub: id('victorySub'),
+        vicLevel: id('vicLevel'),
+        vicWpm: id('vicWpm'),
+        vicAcc: id('vicAcc'),
+        vicAgainBtn: id('vicAgainBtn'),
+        vicHubBtn: id('vicHubBtn'),
+
+        pauseOverlay: id('pauseOverlay'),
+        resumeBtn: id('resumeBtn'),
+        pauseRestartBtn: id('pauseRestartBtn'),
+        pauseHubBtn: id('pauseHubBtn'),
+
+        // Character Carousel Modal
+        carouselOverlay: id('carouselOverlay'),
+        carouselCanvas: id('carouselCanvas'),
+        carouselPrevBtn: id('carouselPrevBtn'),
+        carouselNextBtn: id('carouselNextBtn'),
+        carouselName: id('carouselName'),
+        carouselRole: id('carouselRole'),
+        carouselOutfit: id('carouselOutfit'),
+        carouselBadge: id('carouselBadge'),
+        carouselSelectBtn: id('carouselSelectBtn'),
+        carouselCloseBtn: id('carouselCloseBtn'),
+
+        // Profiles & Stats Modal
+        profileOverlay: id('profileOverlay'),
+        profileList: id('profileList'),
+        newProfileInput: id('newProfileInput'),
+        createProfileBtn: id('createProfileBtn'),
+        exportBackupBtn: id('exportBackupBtn'),
+        importBackupInput: id('importBackupInput'),
+        importBackupBtn: id('importBackupBtn'),
+        backupStatus: id('backupStatus'),
+        reducedMotionChk: id('reducedMotionChk'),
+        kbHintChk: id('kbHintChk'),
+        profileCloseBtn: id('profileCloseBtn'),
+
+        statsOverlay: id('statsOverlay'),
+        statsSummary: id('statsSummary'),
+        achGrid: id('achGrid'),
+        logsBody: id('logsBody'),
+        statsCloseBtn: id('statsCloseBtn'),
+
+        // Integrated Music Selection Modal
+        musicOverlay: id('musicOverlay'),
+        musicStudioGrid: id('musicStudioGrid'),
+        musicEnabledChk: id('musicEnabledChk'),
+        musicNowPlaying: id('musicNowPlaying'),
+        musicVizCanvas: id('musicVizCanvas'),
+        musicStopBtn: id('musicStopBtn'),
+        musicCloseBtn: id('musicCloseBtn'),
+
+        // Seasons & Holidays Theme Modal
+        seasonCanvas: id('seasonCanvas'),
+        seasonOverlay: id('seasonOverlay'),
+        seasonAutoInfo: id('seasonAutoInfo'),
+        seasonGrid: id('seasonGrid'),
+        seasonCloseBtn: id('seasonCloseBtn')
+      };
+    }
+
+    _bindEvents() {
+      const e = this._els;
+      e.versionBadge.textContent = TG.VERSION;
+
+      // Top-left game icon Easter Egg spin-pop + pixel sparks!
+      if (e.appIconBtn) {
+        e.appIconBtn.addEventListener('click', () => this._triggerIconEasterEgg());
+      }
+
+      // Interactive Selected Hero preview (click to make them wave, jump, punch, or cheer!)
+      if (e.heroMiniCanvas) {
+        e.heroMiniCanvas.addEventListener('click', () => this._triggerHubHeroInteraction());
+      }
+
+      // Launch buttons on the 3 Game Cards + dynamic hover/focus Main Menu Backgrounds!
+      const gameCards = document.querySelectorAll('.game-card[data-hub-bg]');
+      gameCards.forEach((card) => {
+        const scene = card.getAttribute('data-hub-bg');
+        card.addEventListener('mouseenter', () => this._setHubBgScene(scene));
+        card.addEventListener('focusin', () => this._setHubBgScene(scene));
+        card.addEventListener('mouseleave', () => this._setHubBgScene(null));
+      });
+      global.addEventListener('resize', () => {
+        if (this._hubBgScene && !this._activeGame) {
+          this._drawHubBgScene(this._hubBgScene);
+        }
+      });
+
+      const diffBtns = document.querySelectorAll('[data-game][data-diff]');
+      diffBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          this.startGame(btn.getAttribute('data-game'), btn.getAttribute('data-diff'));
+        });
+      });
+
+      // Rotating Character Select Carousel
+      e.openCarouselBtn.addEventListener('click', () => {
+        TG.Core.audio.playClick();
+        e.carouselOverlay.classList.remove('hidden');
+        this._carousel.open();
+      });
+      e.carouselPrevBtn.addEventListener('click', () => this._carousel.rotate(-1));
+      e.carouselNextBtn.addEventListener('click', () => this._carousel.rotate(1));
+      e.carouselSelectBtn.addEventListener('click', () => {
+        if (this._carousel.confirmSelection()) {
+          this._applyProfileToUI();
+        }
+      });
+      e.carouselCloseBtn.addEventListener('click', () => this._closeCarousel());
+
+      // Allow Left/Right arrow keys when Character Select Carousel is open!
+      global.addEventListener('keydown', (ev) => {
+        if (!e.seasonOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Escape') {
+            ev.preventDefault();
+            e.seasonOverlay.classList.add('hidden');
+          }
+          return;
+        }
+
+        if (!e.musicOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Escape') {
+            ev.preventDefault();
+            this._closeMusicModal();
+          }
+          return;
+        }
+
+        if (!e.carouselOverlay.classList.contains('hidden')) {
+          if (ev.key === 'ArrowLeft') {
+            ev.preventDefault();
+            this._carousel.rotate(-1);
+          } else if (ev.key === 'ArrowRight') {
+            ev.preventDefault();
+            this._carousel.rotate(1);
+          } else if (ev.key === 'Enter') {
+            ev.preventDefault();
+            this._carousel.confirmSelection();
+            this._applyProfileToUI();
+            this._closeCarousel();
+          } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            this._closeCarousel();
+          }
+          return;
+        }
+
+        // Keyboard shortcuts on KO & Victory overlays
+        if (!e.koOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            this.retryActiveGame();
+          } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            this.returnToHub();
+          }
+          return;
+        }
+        if (!e.victoryOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            this.retryActiveGame();
+          } else if (ev.key === 'Escape') {
+            ev.preventDefault();
+            this.returnToHub();
+          }
+        }
+      });
+
+      // Profiles & Settings modal
+      e.profileBtn.addEventListener('click', () => {
+        TG.Core.audio.playClick();
+        this._renderProfileModal();
+        e.profileOverlay.classList.remove('hidden');
+      });
+      e.profileCloseBtn.addEventListener('click', () => e.profileOverlay.classList.add('hidden'));
+      e.createProfileBtn.addEventListener('click', () => {
+        const name = e.newProfileInput.value.trim();
+        if (!name) return;
+        TG.Core.storage.createProfile(name);
+        e.newProfileInput.value = '';
+        this._applyProfileToUI();
+        this._renderProfileModal();
+      });
+      e.reducedMotionChk.addEventListener('change', () => {
+        TG.Core.storage.updateSettings({ reducedMotion: e.reducedMotionChk.checked });
+        this._applyProfileToUI();
+      });
+      e.kbHintChk.addEventListener('change', () => {
+        TG.Core.storage.updateSettings({ showKeyboardHint: e.kbHintChk.checked });
+        this._applyProfileToUI();
+      });
+
+      // Backup Export/Import
+      e.exportBackupBtn.addEventListener('click', () => {
+        const json = TG.Core.storage.exportJSON();
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'sanans-typing-game-backup.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        e.backupStatus.textContent = 'Backup exported!';
+      });
+      e.importBackupBtn.addEventListener('click', () => e.importBackupInput.click());
+      e.importBackupInput.addEventListener('change', () => {
+        const file = e.importBackupInput.files && e.importBackupInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = TG.Core.storage.importJSON(String(reader.result || ''));
+          e.backupStatus.textContent = res.ok
+            ? 'Imported ' + res.count + ' profile(s)!'
+            : (res.error || 'Import failed.');
+          if (res.ok) {
+            this._applyProfileToUI();
+            this._renderProfileModal();
+          }
+        };
+        reader.readAsText(file);
+        e.importBackupInput.value = '';
+      });
+
+      // Stats & Logs modal
+      e.statsBtn.addEventListener('click', () => {
+        TG.Core.audio.playClick();
+        this._renderStatsModal();
+        e.statsOverlay.classList.remove('hidden');
+      });
+      e.statsCloseBtn.addEventListener('click', () => e.statsOverlay.classList.add('hidden'));
+
+      // Integrated Seasons & Holidays Modal
+      e.seasonBtn.addEventListener('click', () => {
+        TG.Core.audio.playClick();
+        this._openSeasonModal();
+      });
+      e.seasonCloseBtn.addEventListener('click', () => e.seasonOverlay.classList.add('hidden'));
+
+      // Integrated Music Selection Modal
+      e.musicBtn.addEventListener('click', () => {
+        TG.Core.audio.playClick();
+        this._openMusicModal();
+      });
+      e.musicStopBtn.addEventListener('click', () => {
+        TG.Core.music.stop();
+        this._refreshMusicModalUI();
+      });
+      e.musicCloseBtn.addEventListener('click', () => this._closeMusicModal());
+      e.musicEnabledChk.addEventListener('change', () => {
+        TG.Core.storage.updateSettings({ musicEnabled: e.musicEnabledChk.checked });
+        this._applyProfileToUI();
+        this._refreshMusicModalUI();
+      });
+
+      // Sound toggles
+      const toggleMute = () => {
+        const prof = TG.Core.storage.getActiveProfile();
+        TG.Core.storage.updateSettings({ muted: !prof.settings.muted });
+        this._applyProfileToUI();
+        const updated = TG.Core.storage.getActiveProfile();
+        if (!updated.settings.muted) {
+          TG.Core.audio.playClick();
+          if (this._activeGame && !this._paused) {
+            const st = this._activeGame.getHudState();
+            if (st.phase !== 'ko' && st.phase !== 'victory') {
+              TG.Core.music.playForGame(this._activeGameId, updated.selectedMusic);
+            }
+          } else if (!this._activeGame && this._els.musicOverlay.classList.contains('hidden')) {
+            TG.Core.music.playForGame('menu', updated.selectedMusic);
+          }
+        }
+      };
+      e.soundBtn.addEventListener('click', toggleMute);
+      e.playSoundBtn.addEventListener('click', toggleMute);
+
+      // In-game keyboard hint toggle
+      e.toggleKbBtn.addEventListener('click', () => {
+        const prof = TG.Core.storage.getActiveProfile();
+        TG.Core.storage.updateSettings({ showKeyboardHint: !prof.settings.showKeyboardHint });
+        this._applyProfileToUI();
+        if (this._activeGame) this._syncCanvasViewport();
+        e.toggleKbBtn.blur();
+      });
+
+      // Pause, KO, and Victory buttons
+      e.pauseBtn.addEventListener('click', () => this.togglePause(true));
+      e.resumeBtn.addEventListener('click', () => this.togglePause(false));
+      e.pauseRestartBtn.addEventListener('click', () => this.retryActiveGame());
+      e.pauseHubBtn.addEventListener('click', () => this.returnToHub());
+
+      e.koRetryBtn.addEventListener('click', () => this.retryActiveGame());
+      e.koHubBtn.addEventListener('click', () => this.returnToHub());
+      e.vicAgainBtn.addEventListener('click', () => this.retryActiveGame());
+      e.vicHubBtn.addEventListener('click', () => this.returnToHub());
+
+      // Keep 1:1 square pixels if the browser window is resized during gameplay
+      global.addEventListener('resize', () => {
+        if (this._activeGame) {
+          this._syncCanvasViewport();
+        }
+      });
+
+      // Stop all music (and auto-pause active gameplay) whenever switching tabs or focusing another window!
+      const handleLeaveWindow = () => {
+        if (this._activeGame && !this._paused) {
+          const st = this._activeGame.getHudState();
+          if (st.phase !== 'ko' && st.phase !== 'victory') {
+            this.togglePause(true);
+          }
+        }
+        // Only auto-resume Main Menu music on return (paused games resume when player clicks Resume)
+        const shouldAutoResume = !this._activeGame && this._els.musicOverlay.classList.contains('hidden');
+        TG.Core.music.setWindowInactive(true, shouldAutoResume);
+        if (!this._els.musicOverlay.classList.contains('hidden')) {
+          this._refreshMusicModalUI();
+        }
+      };
+
+      const handleReturnWindow = () => {
+        if (document.hidden) return;
+        TG.Core.music.setWindowInactive(false);
+        if (!this._activeGame && this._els.musicOverlay.classList.contains('hidden') && !TG.Core.music.isPlaying()) {
+          const prof = TG.Core.storage.getActiveProfile();
+          if (!prof.settings.muted && prof.settings.musicEnabled) {
+            TG.Core.music.playForGame('menu', prof.selectedMusic);
+          }
+        }
+      };
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) handleLeaveWindow();
+        else handleReturnWindow();
+      });
+      global.addEventListener('blur', handleLeaveWindow);
+      global.addEventListener('focus', handleReturnWindow);
+    }
+
+    _closeCarousel() {
+      this._carousel.close();
+      this._els.carouselOverlay.classList.add('hidden');
+      this._applyProfileToUI();
+    }
+
+    _triggerIconEasterEgg() {
+      const btn = this._els.appIconBtn;
+      if (!btn) return;
+      this._iconClickCount += 1;
+      const isMega = this._iconClickCount % 5 === 0;
+      TG.Core.audio.playIconEasterEgg(this._iconClickCount % 5);
+
+      const reduced = TG.Core.storage.getActiveProfile().settings.reducedMotion;
+      if (!reduced) {
+        btn.classList.remove('is-popping');
+        // Force reflow so rapid clicks replay the 360 spin-pop smoothly
+        void btn.offsetWidth;
+        btn.classList.add('is-popping');
+
+        const rect = btn.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const colors = ['#facc15', '#f97316', '#38bdf8', '#a855f7', '#4ade80', '#ffffff'];
+        const sparkCount = isMega ? 24 : 12;
+
+        for (let i = 0; i < sparkCount; i++) {
+          const spark = document.createElement('span');
+          spark.className = 'icon-spark';
+          const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.35;
+          const dist = (isMega ? 68 : 42) + Math.random() * 34;
+          spark.style.left = Math.round(cx - 4) + 'px';
+          spark.style.top = Math.round(cy - 4) + 'px';
+          spark.style.background = colors[i % colors.length];
+          spark.style.setProperty('--dx', Math.round(Math.cos(angle) * dist) + 'px');
+          spark.style.setProperty('--dy', Math.round(Math.sin(angle) * dist) + 'px');
+          document.body.appendChild(spark);
+          setTimeout(() => spark.remove(), 700);
+        }
+
+        if (isMega) {
+          const toast = document.createElement('div');
+          toast.className = 'icon-toast';
+          toast.style.left = Math.round(cx + 24) + 'px';
+          toast.style.top = Math.round(rect.top) + 'px';
+          toast.textContent = "SANAN'S ARCADE! x" + this._iconClickCount;
+          document.body.appendChild(toast);
+          setTimeout(() => toast.remove(), 950);
+        }
+      }
+    }
+
+    _applyProfileToUI() {
+      const prof = TG.Core.storage.getActiveProfile();
+      // Ensure active profile never stays equipped on a locked hero
+      if (!TG.Game.Characters.isUnlocked(prof.selectedCharacter, prof)) {
+        prof.selectedCharacter = 'sir_harrington';
+        TG.Core.storage.save();
+      }
+      const char = TG.Game.Characters.getById(prof.selectedCharacter);
+      const e = this._els;
+
+      TG.Core.audio.applySettings(prof.settings);
+      TG.Core.music.applySettings(prof.settings);
+      const activeSeason = this._seasons.apply(prof.settings.seasonTheme || 'auto', prof.settings.reducedMotion);
+      const seasonMeta = TG.UI.Seasons.getThemeMeta(activeSeason);
+      e.seasonBtn.textContent = 'Theme: ' + seasonMeta.name.split(' ')[0];
+      e.profileBtn.textContent = 'Profile: ' + prof.name;
+      e.soundBtn.textContent = prof.settings.muted ? 'Sound: OFF' : 'Sound: ON';
+      e.playSoundBtn.textContent = prof.settings.muted ? 'Sound: OFF' : 'Sound: ON';
+      e.toggleKbBtn.textContent = prof.settings.showKeyboardHint ? 'Keys: ON' : 'Keys: OFF';
+      this._keyboardHint.setVisible(prof.settings.showKeyboardHint);
+
+      e.hubHeroName.textContent = char.name;
+      e.hubHeroOutfit.textContent = char.outfit;
+      e.statBestWpm.textContent = String(prof.lifetime.bestWpm);
+      e.statTotalWords.textContent = String(prof.lifetime.totalWords);
+      e.statAchievements.textContent = prof.achievements.length + '/' + TG.Core.StorageManager.ACHIEVEMENTS.length;
+
+      e.bestPlatformer.textContent = this._formatGameBest(prof, 'platformer', ['easy', 'hard'], 20);
+      e.bestDungeon.textContent = this._formatGameBest(prof, 'dungeon', ['easy', 'hard'], 20);
+      e.bestFighter.textContent = this._formatGameBest(prof, 'fighter', ['easy', 'hard', 'ultra'], 20);
+
+      this._renderGamePreviews(prof.selectedCharacter);
+    }
+
+    /**
+     * Draw crisp, character-specific gameplay preview pictures on all 3 main-menu game cards!
+     * @param {string} charId
+     */
+    _renderGamePreviews(charId) {
+      this._drawPlatformerPreview(this._els.previewPlatformer, charId);
+      this._drawDungeonPreview(this._els.previewDungeon, charId);
+      this._drawFighterPreview(this._els.previewFighter, charId);
+    }
+
+    _prepPreviewCanvas(canvas) {
+      if (!canvas) return null;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = 340;
+      const H = 176;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W, H };
+    }
+
+    _drawPlatformerPreview(canvas, charId) {
+      const prep = this._prepPreviewCanvas(canvas);
+      if (!prep) return;
+      const { ctx, W, H } = prep;
+      const isStretchy = TG.Game.Characters.isStretchy(charId);
+
+      // Volcano cavern gradient & jagged walls
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#1a0b0e');
+      bg.addColorStop(0.6, '#431116');
+      bg.addColorStop(1, '#8a2010');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#240f12';
+      ctx.fillRect(0, 0, 26, H);
+      ctx.fillRect(W - 26, 0, 26, H);
+      ctx.fillStyle = 'rgba(255, 115, 29, 0.28)';
+      ctx.fillRect(22, 0, 3, H);
+      ctx.fillRect(W - 25, 0, 3, H);
+
+      // Floating volcano embers
+      const embers = [[55, 28], [132, 42], [208, 22], [290, 56], [85, 92], [250, 96]];
+      for (let i = 0; i < embers.length; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#fb923c' : '#fde047';
+        ctx.fillRect(embers[i][0], embers[i][1], 3, 3);
+      }
+
+      // Rock slabs spread across the volcano!
+      TG.Game.Sprites.drawVolcanoRock(ctx, 88, 126, 92, 16, false);
+      TG.Game.Sprites.drawVolcanoRock(ctx, 252, 68, 96, 16, true);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('A', 252, 62);
+
+      // Hero action: Luffy stretches his actual front arm mid-air to grab the next stone slab!
+      if (isStretchy) {
+        const heroX = 128;
+        const heroY = 98;
+        TG.Game.Sprites.drawHero(ctx, charId, heroX, heroY, {
+          scale: 2.25,
+          pose: 'jump',
+          time: 0.4,
+          facing: 1,
+          hideFrontArm: true
+        });
+        TG.Game.Sprites.drawStretchyArm(ctx, heroX + 13, heroY - 24, 246, 72, {
+          variant: charId,
+          isGrab: true,
+          thickness: charId === 'luffy_g5' ? 7 : 6
+        });
+      } else {
+        // Dotted jump arc + hero leaping mid-air with arms raised high!
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(92, 122);
+        ctx.quadraticCurveTo(170, 36, 242, 68);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        TG.Game.Sprites.drawHero(ctx, charId, 168, 86, {
+          scale: 2.3,
+          pose: 'jump',
+          time: 0.3,
+          facing: 1
+        });
+      }
+
+      // Glowing bubbling lava at bottom
+      const lavaY = 148;
+      const lg = ctx.createLinearGradient(0, lavaY, 0, H);
+      lg.addColorStop(0, '#fde047');
+      lg.addColorStop(0.25, '#f97316');
+      lg.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, lavaY, W, H - lavaY);
+      for (let lx = 4; lx < W; lx += 20) {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(lx, lavaY - 3 + (lx % 40 === 4 ? 0 : 2), 14, 4);
+      }
+    }
+
+    _drawDungeonPreview(canvas, charId) {
+      const prep = this._prepPreviewCanvas(canvas);
+      if (!prep) return;
+      const { ctx, W, H } = prep;
+      const floorY = 142;
+
+      // Sandstone pyramid backdrop
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#2a1c0e');
+      bg.addColorStop(0.65, '#5c3c1e');
+      bg.addColorStop(1, '#3b2512');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Brick lines & hieroglyph stripe
+      ctx.strokeStyle = 'rgba(28, 16, 6, 0.45)';
+      ctx.lineWidth = 1.5;
+      for (let r = 0; r < 4; r++) {
+        for (let bx = 0; bx < W; bx += 56) {
+          ctx.strokeRect(bx + (r % 2) * 28 - 20, r * 32 + 8, 56, 32);
+        }
+      }
+      ctx.fillStyle = 'rgba(217, 160, 72, 0.25)';
+      ctx.fillRect(0, 46, W, 16);
+
+      // Wall torch glow
+      const glow = ctx.createRadialGradient(168, 74, 4, 168, 74, 44);
+      glow.addColorStop(0, 'rgba(251, 146, 60, 0.5)');
+      glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(168, 74, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#44403c';
+      ctx.fillRect(166, 78, 4, 14);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(164, 68, 8, 10);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(166, 70, 4, 6);
+
+      // Stone floor
+      ctx.fillStyle = '#785028';
+      ctx.fillRect(0, floorY, W, H - floorY);
+      ctx.fillStyle = '#a16d36';
+      ctx.fillRect(0, floorY, W, 5);
+
+      // Swinging axe hanging above + Rolling stone boulder + Spikes!
+      ctx.save();
+      ctx.translate(182, 0);
+      ctx.rotate(-0.24);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-2, 0, 4, 72);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-18, 64, 36, 16);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-20, 76, 40, 4);
+      ctx.restore();
+
+      // Floor spikes in center-right
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(142, floorY - 4, 44, 5);
+      for (let sx = 148; sx <= 178; sx += 10) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(sx - 4, floorY - 4);
+        ctx.lineTo(sx, floorY - 24);
+        ctx.lineTo(sx + 4, floorY - 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Rolling Stone Boulder charging from right!
+      ctx.save();
+      ctx.translate(274, floorY - 28);
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath();
+      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#78716c';
+      ctx.fillRect(-16, -14, 14, 10);
+      ctx.fillRect(4, -6, 12, 12);
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(-4, -20, 4, 16);
+      ctx.restore();
+
+      // Hero dodging mid-leap inside the Pyramid!
+      TG.Game.Sprites.drawHero(ctx, charId, 86, floorY - 18, {
+        scale: 2.35,
+        pose: 'jump',
+        time: 0.4,
+        facing: 1
+      });
+
+      // 3 Red Pixel Hearts (authentic Pyramid HUD!)
+      for (let i = 0; i < 3; i++) {
+        const hx = 10 + i * 20;
+        const hy = 10;
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(hx + 2, hy + 1, 5, 5);
+        ctx.fillRect(hx + 9, hy + 1, 5, 5);
+        ctx.fillRect(hx + 1, hy + 4, 14, 6);
+        ctx.fillRect(hx + 4, hy + 10, 8, 3);
+        ctx.fillRect(hx + 6, hy + 13, 4, 2);
+      }
+    }
+
+    _drawFighterPreview(canvas, charId) {
+      const prep = this._prepPreviewCanvas(canvas);
+      if (!prep) return;
+      const { ctx, W, H } = prep;
+      const isStretchy = TG.Game.Characters.isStretchy(charId);
+      const streetY = 148;
+
+      // Night city sky + buildings
+      const sky = ctx.createLinearGradient(0, 0, 0, 120);
+      sky.addColorStop(0, '#090d24');
+      sky.addColorStop(0.7, '#1e1b4b');
+      sky.addColorStop(1, '#3b1d5e');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      const bldgs = [[4, 52, 92], [60, 48, 72], [112, 56, 104], [174, 52, 84], [232, 54, 98], [290, 48, 78]];
+      for (let i = 0; i < bldgs.length; i++) {
+        const b = bldgs[i];
+        const by = 124 - b[2];
+        ctx.fillStyle = i % 2 === 0 ? '#111827' : '#172038';
+        ctx.fillRect(b[0], by, b[1], b[2] + 6);
+        for (let wy = by + 8; wy < 114; wy += 14) {
+          for (let wx = b[0] + 8; wx < b[0] + b[1] - 10; wx += 12) {
+            ctx.fillStyle = (wx + wy + i) % 3 === 0 ? '#38bdf8' : '#fde047';
+            ctx.fillRect(wx, wy, 5, 6);
+          }
+        }
+      }
+
+      // Sidewalk & asphalt road with yellow dashed stripes
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(0, 124, W, 12);
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(0, 136, W, H - 136);
+      ctx.fillStyle = '#facc15';
+      for (let rx = 12; rx < W; rx += 46) {
+        ctx.fillRect(rx, 159, 26, 4);
+      }
+
+      // Mini arcade health bars at top
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(10, 10, 105, 8);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(10, 10, 88, 8);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(W - 115, 10, 105, 8);
+      ctx.fillStyle = '#a855f7';
+      ctx.fillRect(W - 85, 10, 75, 8);
+
+      // Character-specific Street Fighter preview!
+      const playerX = isStretchy ? 68 : 132;
+      const alienX = isStretchy ? 268 : 212;
+
+      TG.Game.Sprites.drawHero(ctx, charId, playerX, streetY, {
+        scale: 2.55,
+        pose: isStretchy ? 'idle' : 'punch',
+        time: 0.4,
+        facing: 1,
+        punchHand: 1,
+        hideFrontArm: isStretchy
+      });
+
+      TG.Game.Sprites.drawAlien(ctx, alienX, streetY, {
+        level: 1,
+        isBoss: false,
+        scale: 2.35,
+        pose: 'hurt',
+        time: 0.4
+      });
+
+      if (isStretchy) {
+        TG.Game.Sprites.drawStretchyArm(ctx, playerX + 15, streetY - 28, alienX - 18, streetY - 31, {
+          variant: charId,
+          isGrab: false,
+          thickness: charId === 'luffy_g5' ? 8 : 7
+        });
+      }
+
+      // Impact POW starburst on the alien!
+      const sx = alienX - 24;
+      const sy = streetY - 34;
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(sx - 6, sy - 6, 12, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx - 3, sy - 3, 6, 6);
+    }
+
+    _formatGameBest(prof, gameId, diffs, maxLvl) {
+      let highest = 0;
+      let clears = 0;
+      for (let i = 0; i < diffs.length; i++) {
+        const rec = prof.bestByMode[gameId + ':' + diffs[i]];
+        if (rec) {
+          highest = Math.max(highest, rec.bestLevel || 0);
+          clears += rec.clears || 0;
+        }
+      }
+      if (highest === 0) return 'Best: Not played yet';
+      return 'Best: Lvl ' + highest + '/' + maxLvl + (clears > 0 ? ' • Clears: ' + clears : '');
+    }
+
+    _bindMenuMusicAutoUnlock() {
+      const tryUnlock = (ev) => {
+        if (ev && ev.target && ev.target.closest && ev.target.closest('#musicBtn, #soundBtn')) {
+          return;
+        }
+        const ctx = TG.Core.audio.unlock();
+        if (!ctx) return;
+
+        const finishUnlock = () => {
+          if (ctx.state !== 'running') return;
+          global.removeEventListener('pointerdown', tryUnlock);
+          global.removeEventListener('keydown', tryUnlock);
+          if (!this._activeGame && this._els.musicOverlay.classList.contains('hidden')) {
+            const prof = TG.Core.storage.getActiveProfile();
+            if (!prof.settings.muted && prof.settings.musicEnabled) {
+              TG.Core.music.playForGame('menu', prof.selectedMusic);
+            }
+          }
+        };
+
+        if (ctx.state === 'running') {
+          finishUnlock();
+        } else if (typeof ctx.resume === 'function') {
+          ctx.resume().then(finishUnlock).catch(() => {});
+        }
+      };
+      global.addEventListener('pointerdown', tryUnlock);
+      global.addEventListener('keydown', tryUnlock);
+    }
+
+    _showHub() {
+      this._stopGameLoop();
+      TG.Core.music.stop();
+      this._activeGame = null;
+      this._paused = false;
+      this._setHubBgScene(null);
+      TG.Core.input.setGameplayHandler(null);
+      document.body.classList.remove('in-gameplay');
+
+      this._els.playScreen.classList.add('hidden');
+      this._els.koOverlay.classList.add('hidden');
+      this._els.victoryOverlay.classList.add('hidden');
+      this._els.pauseOverlay.classList.add('hidden');
+      this._els.hubScreen.classList.remove('hidden');
+
+      this._applyProfileToUI();
+      this._startHubMiniPreview();
+      // Start Main Menu background music if browser audio is unlocked
+      const prof = TG.Core.storage.getActiveProfile();
+      TG.Core.music.playForGame('menu', prof.selectedMusic);
+    }
+
+    _triggerHubHeroInteraction() {
+      const actions = [
+        { pose: 'wave', dur: 0.9, label: 'Hi!' },
+        { pose: 'jump', dur: 0.65, label: 'Boing!' },
+        { pose: 'punch', dur: 0.55, label: 'Pow!' },
+        { pose: 'victory', dur: 0.85, label: 'Yeah!' }
+      ];
+      const pick = actions[this._hubHeroCycle % actions.length];
+      this._hubHeroCycle += 1;
+      this._hubHeroAction = pick;
+      this._hubHeroTimer = pick.dur;
+
+      if (pick.pose === 'jump') TG.Core.audio.playJump();
+      else if (pick.pose === 'punch') TG.Core.audio.playPunch();
+      else if (pick.pose === 'victory') TG.Core.audio.playKeyHit(9);
+      else TG.Core.audio.playKeyHit(4);
+
+      // Little pixel sparkles inside the hero preview box
+      const colors = ['#facc15', '#38bdf8', '#4ade80', '#f97316'];
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+        const spd = 28 + Math.random() * 44;
+        this._hubHeroSparks.push({
+          x: 39,
+          y: 36,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 16,
+          life: 0.45,
+          maxLife: 0.45,
+          color: colors[i % colors.length]
+        });
+      }
+    }
+
+    _startHubMiniPreview() {
+      if (this._hubMiniRaf) cancelAnimationFrame(this._hubMiniRaf);
+      const canvas = this._els.heroMiniCanvas;
+      const ctx = canvas.getContext('2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(78 * dpr);
+      canvas.height = Math.round(78 * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      let prev = performance.now();
+      const tick = (ts) => {
+        if (this._els.hubScreen.classList.contains('hidden')) {
+          this._hubMiniRaf = null;
+          return;
+        }
+        const dt = Math.min(0.05, (ts - prev) / 1000);
+        prev = ts;
+        this._hubMiniTime += dt;
+
+        if (this._hubHeroTimer > 0) {
+          this._hubHeroTimer = Math.max(0, this._hubHeroTimer - dt);
+          if (this._hubHeroTimer === 0) this._hubHeroAction = null;
+        }
+
+        ctx.clearRect(0, 0, 78, 78);
+        const charId = TG.Core.storage.getActiveProfile().selectedCharacter;
+        let pose = 'idle';
+        let jumpOffset = 0;
+        if (this._hubHeroAction) {
+          pose = this._hubHeroAction.pose;
+          if (pose === 'jump') {
+            const p = 1 - this._hubHeroTimer / this._hubHeroAction.dur;
+            jumpOffset = Math.sin(p * Math.PI) * 18;
+          }
+        }
+
+        TG.Game.Sprites.drawHero(ctx, charId, 39, 68 - jumpOffset, {
+          scale: 2.35,
+          pose,
+          time: this._hubMiniTime,
+          facing: 1
+        });
+
+        // Draw & update hero reaction sparkles
+        for (let i = this._hubHeroSparks.length - 1; i >= 0; i--) {
+          const s = this._hubHeroSparks[i];
+          s.life -= dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          if (s.life <= 0) {
+            this._hubHeroSparks.splice(i, 1);
+            continue;
+          }
+          ctx.globalAlpha = TG.Util.clamp(s.life / s.maxLife, 0, 1);
+          ctx.fillStyle = s.color;
+          ctx.fillRect(Math.round(s.x), Math.round(s.y), 3, 3);
+        }
+        ctx.globalAlpha = 1;
+
+        // Cute mini speech pop ("Hi!", "Boing!", "Pow!", "Yeah!")
+        if (this._hubHeroAction) {
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 11px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(this._hubHeroAction.label, 39, 13);
+        }
+
+        this._hubMiniRaf = requestAnimationFrame(tick);
+      };
+      this._hubMiniRaf = requestAnimationFrame(tick);
+    }
+
+    /**
+     * Launch one of the 3 games at Level 1.
+     * @param {'platformer'|'dungeon'|'fighter'} gameId
+     * @param {'easy'|'hard'|'ultra'} difficulty
+     */
+    startGame(gameId, difficulty) {
+      this._stopGameLoop();
+      if (this._hubMiniRaf) {
+        cancelAnimationFrame(this._hubMiniRaf);
+        this._hubMiniRaf = null;
+      }
+
+      const prof = TG.Core.storage.getActiveProfile();
+      this._activeGameId = gameId;
+      this._activeDifficulty = difficulty;
+      this._paused = false;
+      this._lastRenderedWord = '';
+      this._lastRenderedCharIdx = -1;
+
+      const commonOpts = {
+        difficulty,
+        characterId: prof.selectedCharacter,
+        reducedMotion: prof.settings.reducedMotion,
+        onFinish: (summary) => this._handleRunFinish(summary)
+      };
+
+      if (gameId === 'platformer') {
+        this._activeGame = new TG.Game.VolcanoPlatformer(commonOpts);
+      } else if (gameId === 'dungeon') {
+        this._activeGame = new TG.Game.PyramidDungeonCrawl(commonOpts);
+      } else {
+        this._activeGame = new TG.Game.StreetAlienFighter(commonOpts);
+      }
+
+      // Update screen visibility first so stage-wrap has live CSS dimensions
+      document.body.classList.add('in-gameplay');
+      this._els.hubScreen.classList.add('hidden');
+      this._els.koOverlay.classList.add('hidden');
+      this._els.victoryOverlay.classList.add('hidden');
+      this._els.pauseOverlay.classList.add('hidden');
+      this._els.playScreen.classList.remove('hidden');
+
+      // Prepare crisp 1:1 square-pixel HiDPI canvas filling the exact width of the word bar!
+      const ctx = this._syncCanvasViewport();
+
+      this._els.playGameLabel.textContent = GAME_TITLES[gameId] || gameId;
+      this._els.playDiffPill.textContent = difficulty.toUpperCase();
+      this._keyboardHint.setVisible(prof.settings.showKeyboardHint);
+
+      // Re-sync once layout settles after keyboard hint visibility change
+      this._syncCanvasViewport();
+
+      // Blur any focused button so Space/Enter never clicks UI accidentally
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+
+      TG.Core.input.setGameplayHandler((evt) => {
+        if (!this._activeGame) return;
+        if (evt.type === 'escape') {
+          const st = this._activeGame.getHudState();
+          if (st.phase !== 'ko' && st.phase !== 'victory') {
+            this.togglePause(!this._paused);
+          }
+          return;
+        }
+        if (this._paused) return;
+        if (evt.type === 'char') {
+          this._activeGame.handleChar(evt.key);
+          this._syncHud();
+        }
+      });
+
+      this._syncHud();
+      TG.Core.music.playForGame(gameId, prof.selectedMusic);
+      this._lastTs = performance.now();
+      const loop = (ts) => {
+        if (!this._activeGame) return;
+        const dt = Math.min(0.05, Math.max(0, (ts - this._lastTs) / 1000));
+        this._lastTs = ts;
+
+        if (!this._paused) {
+          this._activeGame.update(dt);
+          this._syncHud();
+        }
+        const wrap = this._els.gameCanvas.parentElement;
+        if (wrap && (wrap.clientWidth !== this._lastCssW || wrap.clientHeight !== this._lastCssH)) {
+          this._syncCanvasViewport();
+        }
+        const liveCtx = this._els.gameCanvas.getContext('2d');
+        this._activeGame.render(liveCtx, this._viewW);
+        this._rafId = requestAnimationFrame(loop);
+      };
+      this._rafId = requestAnimationFrame(loop);
+    }
+
+    /**
+     * Match canvas backing buffer to .stage-wrap with exact 1:1 square pixels (zero stretching!).
+     * Logical height stays fixed at 520; logical width adapts to fill the full word-bar width.
+     * @returns {CanvasRenderingContext2D}
+     */
+    _syncCanvasViewport() {
+      const canvas = this._els.gameCanvas;
+      const wrap = canvas.parentElement;
+      const cssW = Math.max(320, wrap ? wrap.clientWidth : 1120);
+      const cssH = Math.max(240, wrap ? wrap.clientHeight : 520);
+      this._lastCssW = cssW;
+      this._lastCssH = cssH;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const logicalH = 520;
+      const logicalW = Math.max(900, Math.round((cssW / cssH) * logicalH));
+      this._viewW = logicalW;
+
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+
+      const ctx = canvas.getContext('2d');
+      const scale = (cssH * dpr) / logicalH; // Identical X and Y scale => true 1:1 square pixels!
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      return ctx;
+    }
+
+    _stopGameLoop() {
+      if (this._rafId) {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+    }
+
+    togglePause(shouldPause) {
+      if (!this._activeGame) return;
+      this._paused = Boolean(shouldPause);
+      this._els.pauseOverlay.classList.toggle('hidden', !this._paused);
+      if (this._paused) {
+        TG.Core.music.stop();
+      } else {
+        this._lastTs = performance.now();
+        const prof = TG.Core.storage.getActiveProfile();
+        TG.Core.music.playForGame(this._activeGameId, prof.selectedMusic);
+      }
+    }
+
+    retryActiveGame() {
+      if (!this._activeGameId || !this._activeDifficulty) {
+        this._showHub();
+        return;
+      }
+      TG.Core.audio.playClick();
+      this.startGame(this._activeGameId, this._activeDifficulty);
+    }
+
+    returnToHub() {
+      TG.Core.audio.playClick();
+      this._showHub();
+    }
+
+    _syncHud() {
+      if (!this._activeGame) return;
+      const hud = this._activeGame.getHudState();
+      const e = this._els;
+
+      e.playLevelPill.textContent = 'LVL ' + hud.level + ' / ' + hud.maxLevel;
+      e.playWpmPill.textContent = hud.wpm + ' WPM';
+      e.playAccPill.textContent = hud.accuracy + '% ACC';
+      e.wordBanner.textContent = hud.bannerText;
+      e.wordBanner.classList.toggle('is-urgent', Boolean(hud.bannerUrgent));
+      e.wordPanel.classList.toggle('is-urgent', Boolean(hud.bannerUrgent));
+      this._keyboardHint.highlight(hud.nextChar);
+
+      // Only rebuild letter tiles when word or charIndex changes
+      if (hud.word !== this._lastRenderedWord || hud.charIndex !== this._lastRenderedCharIdx) {
+        this._lastRenderedWord = hud.word;
+        this._lastRenderedCharIdx = hud.charIndex;
+        const isSentence = hud.word.length > 18 || hud.word.includes(' ');
+        e.wordLetters.classList.toggle('is-sentence', isSentence);
+        e.wordLetters.textContent = '';
+        for (let i = 0; i < hud.word.length; i++) {
+          const ch = hud.word[i];
+          const span = document.createElement('span');
+          span.className = 'wl-char' + (ch === ' ' ? ' wl-space' : '');
+          if (i < hud.charIndex) span.classList.add('is-done');
+          else if (i === hud.charIndex) span.classList.add('is-current');
+          span.textContent = ch === ' ' ? '\u2423' : ch.toUpperCase();
+          e.wordLetters.appendChild(span);
+        }
+      }
+    }
+
+    _handleRunFinish(summary) {
+      TG.Core.music.stop();
+      const result = TG.Core.storage.recordRun(summary);
+      const e = this._els;
+      const achText =
+        result.newlyUnlocked.length > 0
+          ? ' • Badge: ' + result.newlyUnlocked.map((a) => a.title).join(', ')
+          : '';
+      const heroText =
+        result.newlyUnlockedHeroes && result.newlyUnlockedHeroes.length > 0
+          ? ' • NEW HERO UNLOCKED: ' + result.newlyUnlockedHeroes.join(' & ') + '!'
+          : '';
+
+      if (summary.victory) {
+        let winLine = 'You conquered ' + GAME_TITLES[summary.gameId] + '!';
+        if (summary.gameId === 'platformer') winLine = 'You escaped the Volcano through the Stone Doorway!';
+        if (summary.gameId === 'dungeon') winLine = 'You claimed the Pharaoh\'s Golden Treasure Chest!';
+        if (summary.gameId === 'fighter') winLine = 'You knocked out the Level 20 Giant Alien Boss!';
+
+        e.victorySub.textContent = winLine + heroText + achText;
+        e.vicLevel.textContent = summary.levelReached + '/' + summary.maxLevel;
+        e.vicWpm.textContent = summary.wpm + ' WPM';
+        e.vicAcc.textContent = summary.accuracy + '%';
+        e.victoryOverlay.classList.remove('hidden');
+      } else {
+        e.koSub.textContent =
+          GAME_TITLES[summary.gameId] + ' (' + summary.difficulty.toUpperCase() + ')' + achText;
+        e.koLevel.textContent = summary.levelReached + '/' + summary.maxLevel;
+        e.koWpm.textContent = summary.wpm + ' WPM';
+        e.koAcc.textContent = summary.accuracy + '%';
+        e.koOverlay.classList.remove('hidden');
+      }
+    }
+
+    _renderProfileModal() {
+      const e = this._els;
+      const profiles = TG.Core.storage.getProfiles();
+      const active = TG.Core.storage.getActiveProfile();
+
+      e.reducedMotionChk.checked = active.settings.reducedMotion;
+      e.kbHintChk.checked = active.settings.showKeyboardHint;
+      e.backupStatus.textContent = '';
+
+      e.profileList.textContent = '';
+      for (let i = 0; i < profiles.length; i++) {
+        const p = profiles[i];
+        const row = document.createElement('div');
+        row.className = 'profile-row' + (p.id === active.id ? ' is-active' : '');
+
+        const left = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = p.name + (p.id === active.id ? ' (Active)' : '');
+        const meta = document.createElement('div');
+        meta.style.fontSize = '0.78rem';
+        meta.style.color = '#94a3b8';
+        meta.textContent =
+          'Best ' + p.lifetime.bestWpm + ' WPM • ' + p.lifetime.totalWords + ' words • Hero: ' +
+          TG.Game.Characters.getById(p.selectedCharacter).name;
+        left.appendChild(strong);
+        left.appendChild(meta);
+
+        const actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.gap = '6px';
+
+        if (p.id !== active.id) {
+          const useBtn = document.createElement('button');
+          useBtn.className = 'btn btn-sm btn-primary';
+          useBtn.textContent = 'Switch';
+          useBtn.addEventListener('click', () => {
+            TG.Core.storage.selectProfile(p.id);
+            this._applyProfileToUI();
+            this._renderProfileModal();
+          });
+          actions.appendChild(useBtn);
+        }
+
+        if (profiles.length > 1) {
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn btn-sm btn-danger';
+          delBtn.textContent = 'Delete';
+          delBtn.addEventListener('click', () => {
+            TG.Core.storage.deleteProfile(p.id);
+            this._applyProfileToUI();
+            this._renderProfileModal();
+          });
+          actions.appendChild(delBtn);
+        }
+
+        row.appendChild(left);
+        row.appendChild(actions);
+        e.profileList.appendChild(row);
+      }
+    }
+
+    _renderStatsModal() {
+      const e = this._els;
+      const prof = TG.Core.storage.getActiveProfile();
+      const overallAcc =
+        prof.lifetime.totalKeys > 0
+          ? Math.round((prof.lifetime.totalCorrectKeys / prof.lifetime.totalKeys) * 100)
+          : 100;
+
+      e.statsSummary.textContent =
+        prof.name + ' • Runs: ' + prof.lifetime.totalRuns +
+        ' • Best Speed: ' + prof.lifetime.bestWpm + ' WPM • Lifetime Accuracy: ' + overallAcc + '%';
+
+      // Achievements list
+      e.achGrid.textContent = '';
+      const allAch = TG.Core.StorageManager.ACHIEVEMENTS;
+      for (let i = 0; i < allAch.length; i++) {
+        const a = allAch[i];
+        const unlocked = prof.achievements.includes(a.id);
+        const card = document.createElement('div');
+        card.className = 'ach-item' + (unlocked ? ' is-unlocked' : '');
+        const title = document.createElement('div');
+        title.style.fontWeight = '800';
+        title.style.fontSize = '0.88rem';
+        title.textContent = (unlocked ? '[UNLOCKED] ' : '[LOCKED] ') + a.title;
+        const desc = document.createElement('div');
+        desc.style.fontSize = '0.78rem';
+        desc.style.color = '#cbd5e1';
+        desc.textContent = a.desc;
+        card.appendChild(title);
+        card.appendChild(desc);
+        e.achGrid.appendChild(card);
+      }
+
+      // Recent Run Logs
+      e.logsBody.textContent = '';
+      if (prof.logs.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 5;
+        td.textContent = 'No runs recorded yet. Play any game to start logging!';
+        tr.appendChild(td);
+        e.logsBody.appendChild(tr);
+        return;
+      }
+
+      const slice = prof.logs.slice(0, 12);
+      for (let i = 0; i < slice.length; i++) {
+        const l = slice[i];
+        const tr = document.createElement('tr');
+        const cells = [
+          GAME_TITLES[l.gameId] || l.gameId,
+          l.difficulty.toUpperCase(),
+          (l.victory ? 'WIN ' : 'KO ') + 'Lvl ' + l.levelReached + '/' + l.maxLevel,
+          l.wpm + ' WPM',
+          l.accuracy + '%'
+        ];
+        for (let c = 0; c < cells.length; c++) {
+          const td = document.createElement('td');
+          td.textContent = cells[c];
+          tr.appendChild(td);
+        }
+        e.logsBody.appendChild(tr);
+      }
+    }
+
+    _openMusicModal() {
+      const e = this._els;
+      // Pause menu music while auditioning tracks in Music Select
+      TG.Core.music.stop();
+      const prof = TG.Core.storage.getActiveProfile();
+      e.musicEnabledChk.checked = prof.settings.musicEnabled;
+      this._buildMusicStudioGrid();
+      this._refreshMusicModalUI();
+      e.musicOverlay.classList.remove('hidden');
+      this._startMusicVizLoop();
+    }
+
+    _closeMusicModal() {
+      TG.Core.music.stop();
+      if (this._musicVizRaf) {
+        cancelAnimationFrame(this._musicVizRaf);
+        this._musicVizRaf = null;
+      }
+      this._els.musicOverlay.classList.add('hidden');
+      // Resume chosen Main Menu track when closing back to the Hub!
+      if (!this._activeGame) {
+        const prof = TG.Core.storage.getActiveProfile();
+        TG.Core.music.playForGame('menu', prof.selectedMusic);
+      }
+    }
+
+    _buildMusicStudioGrid() {
+      const grid = this._els.musicStudioGrid;
+      grid.textContent = '';
+      const catalog = TG.Core.MusicPlayer.CATALOG;
+
+      for (let g = 0; g < catalog.length; g++) {
+        const group = catalog[g];
+        const col = document.createElement('section');
+        col.className = 'music-col ' + group.themeClass;
+
+        const heading = document.createElement('h3');
+        heading.textContent = group.gameTitle;
+        col.appendChild(heading);
+
+        const list = document.createElement('div');
+        list.className = 'music-track-list';
+
+        for (let t = 0; t < group.tracks.length; t++) {
+          const tr = group.tracks[t];
+          const item = document.createElement('div');
+          item.className = 'music-track-item';
+          item.setAttribute('data-music-game', group.gameId);
+          item.setAttribute('data-music-track', tr.id);
+
+          const top = document.createElement('div');
+          top.className = 'music-track-top';
+          const name = document.createElement('strong');
+          name.style.fontSize = '0.9rem';
+          name.textContent = tr.name;
+          const code = document.createElement('span');
+          code.className = 'music-track-code';
+          code.textContent = tr.id;
+          top.appendChild(name);
+          top.appendChild(code);
+
+          const vibe = document.createElement('div');
+          vibe.className = 'music-track-vibe';
+          vibe.textContent = tr.vibe;
+
+          const btns = document.createElement('div');
+          btns.className = 'music-track-btns';
+
+          const playBtn = document.createElement('button');
+          playBtn.type = 'button';
+          playBtn.className = 'btn btn-gold js-music-play';
+          playBtn.textContent = 'Play';
+          playBtn.addEventListener('click', () => {
+            const cur = TG.Core.music.getCurrentTrack();
+            if (cur && cur.id === tr.id && TG.Core.music.isPlaying()) {
+              TG.Core.music.stop();
+            } else {
+              // Auto-unmute if player explicitly clicks preview Play
+              const p = TG.Core.storage.getActiveProfile();
+              if (p.settings.muted) {
+                TG.Core.storage.updateSettings({ muted: false });
+                this._applyProfileToUI();
+              }
+              TG.Core.music.playTrack(tr.id, true);
+            }
+            this._refreshMusicModalUI();
+          });
+
+          const pickBtn = document.createElement('button');
+          pickBtn.type = 'button';
+          pickBtn.className = 'btn btn-primary js-music-pick';
+          pickBtn.textContent = 'Pick';
+          pickBtn.addEventListener('click', () => {
+            TG.Core.storage.setSelectedMusic(group.gameId, tr.id);
+            TG.Core.audio.playClick();
+            this._refreshMusicModalUI();
+          });
+
+          btns.appendChild(playBtn);
+          btns.appendChild(pickBtn);
+          item.appendChild(top);
+          item.appendChild(vibe);
+          item.appendChild(btns);
+          list.appendChild(item);
+        }
+
+        col.appendChild(list);
+        grid.appendChild(col);
+      }
+    }
+
+    _refreshMusicModalUI() {
+      const e = this._els;
+      const prof = TG.Core.storage.getActiveProfile();
+      const cur = TG.Core.music.getCurrentTrack();
+      const playing = TG.Core.music.isPlaying();
+
+      e.musicNowPlaying.textContent =
+        playing && cur
+          ? 'Playing: ' + cur.id + ' — ' + cur.name + ' (' + cur.bpm + ' BPM)'
+          : 'Click Play on any track to preview!';
+
+      const items = e.musicStudioGrid.querySelectorAll('.music-track-item');
+      items.forEach((item) => {
+        const gid = item.getAttribute('data-music-game');
+        const tid = item.getAttribute('data-music-track');
+        const isPicked = prof.selectedMusic && prof.selectedMusic[gid] === tid;
+        const isPlayingThis = Boolean(playing && cur && cur.id === tid);
+
+        item.classList.toggle('is-picked', isPicked);
+        item.classList.toggle('is-playing', isPlayingThis);
+        item.querySelector('.js-music-play').textContent = isPlayingThis ? 'Stop' : 'Play';
+        item.querySelector('.js-music-pick').textContent = isPicked ? 'Selected!' : 'Pick';
+      });
+    }
+
+    _startMusicVizLoop() {
+      if (this._musicVizRaf) cancelAnimationFrame(this._musicVizRaf);
+      const canvas = this._els.musicVizCanvas;
+      const ctx = canvas.getContext('2d');
+      const draw = () => {
+        if (this._els.musicOverlay.classList.contains('hidden')) {
+          this._musicVizRaf = null;
+          return;
+        }
+        const bars = TG.Core.music.getVisualizerBars();
+        const playing = TG.Core.music.isPlaying();
+        ctx.fillStyle = '#060b16';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < bars.length; i++) {
+          bars[i] = Math.max(4, bars[i] * (playing ? 0.9 : 0.8));
+          const h = Math.round(bars[i] * 0.85);
+          ctx.fillStyle = playing ? (i % 2 === 0 ? '#facc15' : '#38bdf8') : '#334155';
+          ctx.fillRect(5 + i * 13.2, 36 - h, 9, h);
+        }
+        this._musicVizRaf = requestAnimationFrame(draw);
+      };
+      this._musicVizRaf = requestAnimationFrame(draw);
+    }
+
+    _openSeasonModal() {
+      const e = this._els;
+      const prof = TG.Core.storage.getActiveProfile();
+      const pref = prof.settings.seasonTheme || 'auto';
+      const todayTheme = TG.UI.Seasons.getThemeMeta(TG.UI.Seasons.detectThemeForDate(new Date()));
+      e.seasonAutoInfo.textContent =
+        'Auto (Today) detects: ' + todayTheme.name + ' — or pick any season/holiday below!';
+
+      e.seasonGrid.textContent = '';
+      const list = TG.UI.Seasons.THEMES;
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i];
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'season-card' + (pref === t.id ? ' is-selected' : '');
+        card.setAttribute('data-season-choice', t.id);
+
+        const tag = document.createElement('span');
+        tag.className = 'season-card-tag';
+        tag.textContent = t.category === 'holiday' ? 'Holiday' : (t.category === 'season' ? 'Season' : 'Mode');
+
+        const title = document.createElement('div');
+        title.className = 'season-card-title';
+        title.textContent = t.name + (pref === t.id ? ' (Active)' : '');
+
+        const desc = document.createElement('div');
+        desc.className = 'season-card-desc';
+        desc.textContent = t.desc;
+
+        card.appendChild(tag);
+        card.appendChild(title);
+        card.appendChild(desc);
+        card.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          TG.Core.storage.updateSettings({ seasonTheme: t.id });
+          this._applyProfileToUI();
+          this._openSeasonModal();
+        });
+        e.seasonGrid.appendChild(card);
+      }
+
+      e.seasonOverlay.classList.remove('hidden');
+    }
+
+    /**
+     * Smoothly display a scenic full-screen background behind the Main Menu when hovering a game tile!
+     * @param {'platformer'|'dungeon'|'fighter'|null} scene
+     */
+    _setHubBgScene(scene) {
+      const canvas = this._els.hubBgCanvas;
+      if (!canvas) return;
+      this._hubBgScene = scene;
+      if (!scene) {
+        canvas.classList.remove('is-visible');
+        return;
+      }
+      this._drawHubBgScene(scene);
+      canvas.classList.add('is-visible');
+    }
+
+    _drawHubBgScene(scene) {
+      const canvas = this._els.hubBgCanvas;
+      if (!canvas) return;
+      const W = 640;
+      const H = 360;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      if (scene === 'platformer') {
+        // --- SCENIC ERUPTING VOLCANO BACKDROP ---
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#14060a');
+        sky.addColorStop(0.5, '#4c0f15');
+        sky.addColorStop(1, '#9a2410');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Glowing volcanic crater aura
+        const glow = ctx.createRadialGradient(W * 0.5, H * 0.36, 16, W * 0.5, H * 0.36, 220);
+        glow.addColorStop(0, 'rgba(254, 240, 138, 0.55)');
+        glow.addColorStop(0.45, 'rgba(249, 115, 22, 0.32)');
+        glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+
+        // Rising smoke plume
+        ctx.fillStyle = 'rgba(30, 15, 20, 0.55)';
+        ctx.beginPath();
+        ctx.arc(W * 0.5, 92, 48, 0, Math.PI * 2);
+        ctx.arc(W * 0.45, 58, 42, 0, Math.PI * 2);
+        ctx.arc(W * 0.55, 44, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Distant jagged volcanic ridge
+        ctx.fillStyle = '#2b0d11';
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        ctx.lineTo(0, 240);
+        ctx.lineTo(120, 195);
+        ctx.lineTo(240, 235);
+        ctx.lineTo(420, 225);
+        ctx.lineTo(540, 185);
+        ctx.lineTo(W, 230);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Main towering Volcano cone!
+        ctx.fillStyle = '#1f0b0e';
+        ctx.beginPath();
+        ctx.moveTo(80, H);
+        ctx.lineTo(268, 128);
+        ctx.lineTo(372, 128);
+        ctx.lineTo(560, H);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing lava crater lip + streaming magma rivers down the slopes!
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(272, 125, 96, 8);
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(302, 132);
+        ctx.lineTo(252, 240);
+        ctx.lineTo(204, H);
+        ctx.lineTo(234, H);
+        ctx.lineTo(278, 242);
+        ctx.lineTo(324, 132);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(336, 132);
+        ctx.lineTo(382, 232);
+        ctx.lineTo(426, H);
+        ctx.lineTo(404, H);
+        ctx.lineTo(366, 236);
+        ctx.lineTo(324, 132);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing lava lake at bottom & embers
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(0, H - 28, W, 28);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(0, H - 30, W, 6);
+        for (let i = 0; i < 36; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#fb923c';
+          ctx.fillRect((i * 73 + 29) % W, (i * 41 + 17) % (H - 50), 3, 3);
+        }
+      } else if (scene === 'dungeon') {
+        // --- SCENIC ANCIENT PYRAMIDS AT TWILIGHT ---
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#14132b');
+        sky.addColorStop(0.5, '#4c2d19');
+        sky.addColorStop(1, '#925420');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Stars + huge golden desert moon/sun
+        ctx.fillStyle = '#fef3c7';
+        for (let s = 0; s < 28; s++) {
+          ctx.fillRect((s * 83 + 19) % W, (s * 29 + 12) % 140, 2, 2);
+        }
+        const sunGlow = ctx.createRadialGradient(500, 96, 14, 500, 96, 95);
+        sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+        sunGlow.addColorStop(0.5, 'rgba(250, 204, 21, 0.25)');
+        sunGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(500, 96, 95, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(500, 96, 30, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Helper for 2-tone sunlit/shaded 16-bit Pyramid
+        const drawPyr = (cx, baseY, halfW, h) => {
+          ctx.fillStyle = '#d9913b';
+          ctx.beginPath();
+          ctx.moveTo(cx, baseY - h);
+          ctx.lineTo(cx - halfW, baseY);
+          ctx.lineTo(cx + halfW * 0.2, baseY);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#784418';
+          ctx.beginPath();
+          ctx.moveTo(cx, baseY - h);
+          ctx.lineTo(cx + halfW * 0.2, baseY);
+          ctx.lineTo(cx + halfW, baseY);
+          ctx.closePath();
+          ctx.fill();
+
+          // Horizontal sandstone block lines
+          ctx.fillStyle = 'rgba(42, 22, 8, 0.28)';
+          for (let y = baseY - h + 18; y < baseY; y += 16) {
+            const ratio = (y - (baseY - h)) / h;
+            ctx.fillRect(cx - halfW * ratio, y, halfW * 2 * ratio, 2);
+          }
+        };
+
+        // 3 Iconic Great Pyramids!
+        drawPyr(140, 286, 110, 125);
+        drawPyr(495, 290, 105, 118);
+        drawPyr(320, 304, 165, 188);
+
+        // Glowing golden Pharaoh doorway on the main Pyramid
+        ctx.fillStyle = '#1c1008';
+        ctx.fillRect(302, 262, 36, 42);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.fillRect(308, 268, 24, 36);
+
+        // Rolling golden desert sand dunes at bottom
+        ctx.fillStyle = '#b46924';
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        ctx.lineTo(0, 292);
+        ctx.quadraticCurveTo(180, 266, 360, 298);
+        ctx.quadraticCurveTo(520, 322, W, 284);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // --- SCENIC NIGHT CITY WITH HOVERING ALIEN SPACESHIP (UFO) & TRACTOR BEAM! ---
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#05081a');
+        sky.addColorStop(0.6, '#1b1444');
+        sky.addColorStop(1, '#3b1559');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Twinkling cosmic stars
+        ctx.fillStyle = '#e2e8f0';
+        for (let s = 0; s < 42; s++) {
+          ctx.fillRect((s * 71 + 13) % W, (s * 37 + 9) % 190, 2, 2);
+        }
+
+        // Helper to draw a crisp hovering pixel Alien Spaceship (UFO) + Tractor Beam!
+        const drawUfo = (ux, uy, scale) => {
+          const beam = ctx.createLinearGradient(ux, uy + 8 * scale, ux, H);
+          beam.addColorStop(0, 'rgba(74, 222, 128, 0.62)');
+          beam.addColorStop(0.55, 'rgba(56, 189, 248, 0.28)');
+          beam.addColorStop(1, 'rgba(56, 189, 248, 0.04)');
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(ux - 22 * scale, uy + 10 * scale);
+          ctx.lineTo(ux + 22 * scale, uy + 10 * scale);
+          ctx.lineTo(ux + 95 * scale, H);
+          ctx.lineTo(ux - 95 * scale, H);
+          ctx.closePath();
+          ctx.fill();
+
+          // Glass dome
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.ellipse(ux, uy - 10 * scale, 28 * scale, 18 * scale, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(ux - 14 * scale, uy - 21 * scale, 10 * scale, 5 * scale);
+          // Saucer hull
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath();
+          ctx.ellipse(ux, uy, 62 * scale, 15 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.ellipse(ux, uy - 3 * scale, 52 * scale, 8 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Glowing neon UFO rim lights
+          const lights = [-40, -20, 0, 20, 40];
+          for (let i = 0; i < lights.length; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#4ade80' : '#f43f5e';
+            ctx.fillRect(ux + lights[i] * scale - 3 * scale, uy - 2 * scale, 6 * scale, 5 * scale);
+          }
+        };
+
+        // Neon City Skyline Silhouettes
+        const towers = [
+          [0, 72, 175], [76, 62, 130], [142, 82, 205], [228, 66, 155],
+          [298, 76, 190], [378, 58, 120], [440, 74, 165], [518, 64, 198], [586, 60, 148]
+        ];
+        for (let i = 0; i < towers.length; i++) {
+          const t = towers[i];
+          const ty = H - 36 - t[2];
+          ctx.fillStyle = i % 2 === 0 ? '#0c1224' : '#141c36';
+          ctx.fillRect(t[0], ty, t[1], t[2] + 36);
+          for (let wy = ty + 10; wy < H - 46; wy += 16) {
+            for (let wx = t[0] + 10; wx < t[0] + t[1] - 12; wx += 14) {
+              if ((wx + wy + i) % 3 !== 0) {
+                ctx.fillStyle = (wx + i) % 2 === 0 ? '#fde047' : '#38bdf8';
+                ctx.fillRect(wx, wy, 6, 8);
+              }
+            }
+          }
+        }
+
+        // City street strip at bottom
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(0, H - 36, W, 36);
+        ctx.fillStyle = '#facc15';
+        for (let rx = 14; rx < W; rx += 54) {
+          ctx.fillRect(rx, H - 18, 30, 4);
+        }
+
+        // Hovering Alien Spaceships clearly visible above the skyline & beside the cards!
+        drawUfo(565, 118, 0.85);
+        drawUfo(78, 126, 0.72);
+        drawUfo(320, 88, 1.0);
+      }
+
+      // Subtle dark vignette so Main Menu UI stays crisp while the scenic background shines through!
+      ctx.fillStyle = 'rgba(6, 10, 22, 0.28)';
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  TG.UI.AppController = AppController;
+})(window);
