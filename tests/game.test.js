@@ -145,12 +145,13 @@
       player.playTrack('M1', false);
       H.assertEqual(player._stepIdx, 7, 'Re-requesting active menu track must not restart from beginning');
 
-      // Regression test: switching tabs / window blur stops music immediately and resumes on return
+      // Regression test: back-to-back blur + visibilitychange stops music without wiping resume track
+      player.setWindowInactive(true, true);
       player.setWindowInactive(true, true);
       H.assertEqual(player.isPlaying(), false, 'Music must stop when tab/window loses focus');
       H.assertEqual(player.playTrack('M1', false), false, 'Music must stay silent while tab is inactive');
       player.setWindowInactive(false);
-      H.assertEqual(player.isPlaying(), true, 'Main menu music should resume when returning to tab');
+      H.assertEqual(player.isPlaying(), true, 'Main menu music must resume immediately when re-entering tab');
       player.stop();
 
       const rec = store.recordRun({

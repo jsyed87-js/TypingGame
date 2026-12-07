@@ -31,6 +31,7 @@
       this._hubHeroCycle = 0;
       this._hubHeroSparks = [];
       this._hubBgScene = null;
+      this._splashDismissed = false;
       this._musicVizRaf = null;
       this._iconClickCount = 0;
       this._viewW = 1120;
@@ -59,6 +60,9 @@
     _queryElements() {
       const id = (s) => document.getElementById(s);
       return {
+        titleSplash: id('titleSplash'),
+        splashVersionBadge: id('splashVersionBadge'),
+        splashProfileHint: id('splashProfileHint'),
         versionBadge: id('versionBadge'),
         hubScreen: id('hubScreen'),
         playScreen: id('playScreen'),
@@ -174,6 +178,24 @@
     _bindEvents() {
       const e = this._els;
       e.versionBadge.textContent = TG.VERSION;
+      if (e.splashVersionBadge) e.splashVersionBadge.textContent = TG.VERSION;
+
+      // Arcade "Press Any Key or Click to Start" Splash — unlocks Web Audio & launches Main Menu music!
+      if (e.titleSplash) {
+        const enterFromSplash = (ev) => {
+          if (this._splashDismissed) return;
+          if (ev && ev.type === 'keydown' && (ev.key === 'Shift' || ev.key === 'Control' || ev.key === 'Alt' || ev.key === 'Meta')) {
+            return;
+          }
+          if (ev && ev.preventDefault) ev.preventDefault();
+          this._dismissTitleSplash();
+        };
+        e.titleSplash.addEventListener('pointerdown', enterFromSplash);
+        global.addEventListener('keydown', enterFromSplash, true);
+        this._splashKeyListener = enterFromSplash;
+      } else {
+        this._splashDismissed = true;
+      }
 
       // Top-left game icon Easter Egg spin-pop + pixel sparks!
       if (e.appIconBtn) {
@@ -432,13 +454,21 @@
       };
 
       const handleReturnWindow = () => {
-        if (document.hidden) return;
-        TG.Core.music.setWindowInactive(false);
-        if (!this._activeGame && this._els.musicOverlay.classList.contains('hidden') && !TG.Core.music.isPlaying()) {
-          const prof = TG.Core.storage.getActiveProfile();
-          if (!prof.settings.muted && prof.settings.musicEnabled) {
-            TG.Core.music.playForGame('menu', prof.selectedMusic);
+        if (document.hidden || !this._splashDismissed) return;
+        const ctx = TG.Core.audio.unlock();
+        const resumeMenu = () => {
+          TG.Core.music.setWindowInactive(false);
+          if (!this._activeGame && this._els.musicOverlay.classList.contains('hidden')) {
+            const prof = TG.Core.storage.getActiveProfile();
+            if (!prof.settings.muted && prof.settings.musicEnabled) {
+              TG.Core.music.playForGame('menu', prof.selectedMusic);
+            }
           }
+        };
+        if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+          ctx.resume().then(resumeMenu).catch(resumeMenu);
+        } else {
+          resumeMenu();
         }
       };
 
@@ -448,6 +478,7 @@
       });
       global.addEventListener('blur', handleLeaveWindow);
       global.addEventListener('focus', handleReturnWindow);
+      global.addEventListener('pageshow', handleReturnWindow);
     }
 
     _closeCarousel() {
@@ -518,6 +549,9 @@
       const seasonMeta = TG.UI.Seasons.getThemeMeta(activeSeason);
       e.seasonBtn.textContent = 'Theme: ' + seasonMeta.name.split(' ')[0];
       e.profileBtn.textContent = 'Profile: ' + prof.name;
+      if (e.splashProfileHint) {
+        e.splashProfileHint.textContent = 'Ready Player: ' + prof.name;
+      }
       e.soundBtn.textContent = prof.settings.muted ? 'Sound: OFF' : 'Sound: ON';
       e.playSoundBtn.textContent = prof.settings.muted ? 'Sound: OFF' : 'Sound: ON';
       e.toggleKbBtn.textContent = prof.settings.showKeyboardHint ? 'Keys: ON' : 'Keys: OFF';
@@ -850,8 +884,40 @@
       return 'Best: Lvl ' + highest + '/' + maxLvl + (clears > 0 ? ' • Clears: ' + clears : '');
     }
 
+    _dismissTitleSplash() {
+      if (this._splashDismissed) return;
+      this._splashDismissed = true;
+      if (this._splashKeyListener) {
+        global.removeEventListener('keydown', this._splashKeyListener, true);
+        this._splashKeyListener = null;
+      }
+
+      const splash = this._els.titleSplash;
+      if (splash) {
+        splash.classList.add('is-leaving');
+        setTimeout(() => splash.classList.add('hidden'), 290);
+      }
+
+      const prof = TG.Core.storage.getActiveProfile();
+      const ctx = TG.Core.audio.unlock();
+      const startNow = () => {
+        TG.Core.audio.playClick();
+        if (!this._activeGame && !prof.settings.muted && prof.settings.musicEnabled) {
+          TG.Core.music.setWindowInactive(false);
+          TG.Core.music.playForGame('menu', prof.selectedMusic);
+        }
+      };
+
+      if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().then(startNow).catch(startNow);
+      } else {
+        startNow();
+      }
+    }
+
     _bindMenuMusicAutoUnlock() {
       const tryUnlock = (ev) => {
+        if (!this._splashDismissed) return;
         if (ev && ev.target && ev.target.closest && ev.target.closest('#musicBtn, #soundBtn')) {
           return;
         }
@@ -897,9 +963,11 @@
 
       this._applyProfileToUI();
       this._startHubMiniPreview();
-      // Start Main Menu background music if browser audio is unlocked
-      const prof = TG.Core.storage.getActiveProfile();
-      TG.Core.music.playForGame('menu', prof.selectedMusic);
+      // Start Main Menu background music automatically once past the Title Splash
+      if (this._splashDismissed) {
+        const prof = TG.Core.storage.getActiveProfile();
+        TG.Core.music.playForGame('menu', prof.selectedMusic);
+      }
     }
 
     _triggerHubHeroInteraction() {

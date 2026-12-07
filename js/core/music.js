@@ -326,12 +326,20 @@
      * @param {boolean} [allowAutoResume=true]
      */
     setWindowInactive(inactive, allowAutoResume) {
-      this._windowInactive = Boolean(inactive);
-      if (this._windowInactive) {
-        const shouldRemember = allowAutoResume !== false && this._currentTrack && !this._isPreview;
-        this._resumeTrackId = shouldRemember ? this._currentTrack.id : null;
+      const nextState = Boolean(inactive);
+      if (nextState) {
+        // Guard against back-to-back blur + visibilitychange events wiping _resumeTrackId!
+        if (!this._windowInactive) {
+          const shouldRemember = allowAutoResume !== false && this._currentTrack && !this._isPreview;
+          this._resumeTrackId = shouldRemember ? this._currentTrack.id : null;
+        }
+        this._windowInactive = true;
         this.stop();
-      } else if (this._resumeTrackId) {
+        return;
+      }
+
+      this._windowInactive = false;
+      if (this._resumeTrackId) {
         const toResume = this._resumeTrackId;
         this._resumeTrackId = null;
         if (!this._muted && this._musicEnabled) {
