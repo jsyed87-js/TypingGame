@@ -95,7 +95,7 @@
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 18);
-    return cleaned || 'Player 1';
+    return cleaned || 'User';
   }
 
   /**
@@ -236,7 +236,7 @@
      * @returns {SaveData}
      */
     _createFreshData() {
-      const starter = createProfileObject('Sanan');
+      const starter = createProfileObject('User');
       return {
         schemaVersion: TG.SCHEMA_VERSION,
         appVersion: TG.VERSION,

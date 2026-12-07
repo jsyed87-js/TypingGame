@@ -58,7 +58,7 @@ if (-not (Test-Path $nsPath)) {
       Add-Failure "Missing index.html"
     } else {
       $indexHtml = Get-Content -Raw -Path $indexPath
-      $indexScripts = @([regex]::Matches($indexHtml, '<script[^>]+src="([^"]+\.js)"') | ForEach-Object { $_.Groups[1].Value })
+      $indexScripts = @([regex]::Matches($indexHtml, '<script[^>]+src="([^"]+\.js)(?:\?[^"]*)?"') | ForEach-Object { $_.Groups[1].Value })
       $expectedStr = ($manifestScripts -join '|')
       $actualStr = ($indexScripts -join '|')
       if ($expectedStr -ne $actualStr) {
@@ -67,8 +67,8 @@ if (-not (Test-Path $nsPath)) {
         Add-Pass "index.html script dependency order matches SCRIPT_MANIFEST ($($indexScripts.Count) scripts)"
       }
 
-      # Check stylesheet links exist
-      $cssLinks = [regex]::Matches($indexHtml, '<link[^>]+href="([^"]+\.css)"') | ForEach-Object { $_.Groups[1].Value }
+      # Check stylesheet links exist (ignoring optional ?v= cache-bust query strings)
+      $cssLinks = [regex]::Matches($indexHtml, '<link[^>]+href="([^"]+\.css)(?:\?[^"]*)?"') | ForEach-Object { $_.Groups[1].Value }
       foreach ($css in $cssLinks) {
         $cssFull = Join-Path $Root ($css -replace '/', '\')
         if (-not (Test-Path $cssFull)) {

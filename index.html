@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sanan's Typing Game</title>
-  <link rel="icon" type="image/png" href="assets/icon.png">
-  <link rel="stylesheet" href="css/tokens.css">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" type="image/png" href="assets/icon.png?v=1.0.2">
+  <link rel="stylesheet" href="css/tokens.css?v=1.0.2">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.2">
 </head>
 <body>
   <!-- ==================== ARCADE TITLE SPLASH SCREEN ==================== -->
@@ -17,7 +17,7 @@
       <h1 class="title-splash-logo">Sanan's Typing Game</h1>
       <p class="title-splash-sub">Volcano Platformer &bull; Pyramid Dungeon Crawl &bull; Street Alien Fighter</p>
       <div class="title-splash-prompt">PRESS ANY KEY OR CLICK TO START!</div>
-      <div id="splashProfileHint" class="title-splash-profile">Ready Player: Sanan</div>
+      <div id="splashProfileHint" class="title-splash-profile">Ready Player: User</div>
     </div>
   </div>
 
@@ -37,7 +37,7 @@
           </div>
         </div>
         <div class="header-right">
-          <button id="profileBtn" class="btn" type="button">Profile: Sanan</button>
+          <button id="profileBtn" class="btn" type="button">Profile: User</button>
           <button id="seasonBtn" class="btn" type="button">Theme: Winter</button>
           <button id="musicBtn" class="btn" type="button">Music</button>
           <button id="statsBtn" class="btn" type="button">Stats &amp; Logs</button>
@@ -323,25 +323,25 @@
     </div>
   </div>
 
-  <!-- Canonical SCRIPT_MANIFEST load order (verified by dev/verify.ps1) -->
-  <script defer src="js/core/namespace.js"></script>
-  <script defer src="js/core/contracts.js"></script>
-  <script defer src="js/core/event-bus.js"></script>
-  <script defer src="js/core/storage.js"></script>
-  <script defer src="js/core/audio.js"></script>
-  <script defer src="js/core/music.js"></script>
-  <script defer src="js/core/input.js"></script>
-  <script defer src="js/game/word-bank.js"></script>
-  <script defer src="js/game/typing-metrics.js"></script>
-  <script defer src="js/game/characters.js"></script>
-  <script defer src="js/game/sprites.js"></script>
-  <script defer src="js/game/platformer.js"></script>
-  <script defer src="js/game/dungeon.js"></script>
-  <script defer src="js/game/fighter.js"></script>
-  <script defer src="js/ui/keyboard-hint.js"></script>
-  <script defer src="js/ui/carousel.js"></script>
-  <script defer src="js/ui/seasons.js"></script>
-  <script defer src="js/ui/screens.js"></script>
-  <script defer src="js/main.js"></script>
+  <!-- Canonical SCRIPT_MANIFEST load order with cache-busting (verified by dev/verify.ps1) -->
+  <script defer src="js/core/namespace.js?v=1.0.2"></script>
+  <script defer src="js/core/contracts.js?v=1.0.2"></script>
+  <script defer src="js/core/event-bus.js?v=1.0.2"></script>
+  <script defer src="js/core/storage.js?v=1.0.2"></script>
+  <script defer src="js/core/audio.js?v=1.0.2"></script>
+  <script defer src="js/core/music.js?v=1.0.2"></script>
+  <script defer src="js/core/input.js?v=1.0.2"></script>
+  <script defer src="js/game/word-bank.js?v=1.0.2"></script>
+  <script defer src="js/game/typing-metrics.js?v=1.0.2"></script>
+  <script defer src="js/game/characters.js?v=1.0.2"></script>
+  <script defer src="js/game/sprites.js?v=1.0.2"></script>
+  <script defer src="js/game/platformer.js?v=1.0.2"></script>
+  <script defer src="js/game/dungeon.js?v=1.0.2"></script>
+  <script defer src="js/game/fighter.js?v=1.0.2"></script>
+  <script defer src="js/ui/keyboard-hint.js?v=1.0.2"></script>
+  <script defer src="js/ui/carousel.js?v=1.0.2"></script>
+  <script defer src="js/ui/seasons.js?v=1.0.2"></script>
+  <script defer src="js/ui/screens.js?v=1.0.2"></script>
+  <script defer src="js/main.js?v=1.0.2"></script>
 </body>
 </html>

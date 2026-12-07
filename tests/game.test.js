@@ -181,7 +181,7 @@
       mem.setItem('corrupt_key', '{broken json!!!');
       const store = new TG.Core.StorageManager(mem, 'corrupt_key');
       H.assertEqual(store.getProfiles().length, 1);
-      H.assertEqual(store.getActiveProfile().name, 'Sanan');
+      H.assertEqual(store.getActiveProfile().name, 'User');
     });
   });
 
