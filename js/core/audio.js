@@ -153,6 +153,28 @@
       this._tone({ type: 'triangle', freq: 260, endFreq: 58, duration: 0.22, delay: 0.18, gain: 0.26 });
     }
 
+    /**
+     * Gear 5 Gum-Gum Star Gun: spinning elastic wind-up + Haki lightning crackle!
+     */
+    playStarGunLaunch() {
+      this._tone({ type: 'triangle', freq: 220, endFreq: 760, duration: 0.26, gain: 0.16 });
+      this._tone({ type: 'sawtooth', freq: 340, endFreq: 980, duration: 0.2, delay: 0.08, gain: 0.11 });
+      this._noise(0.16, 0.24, 2600);
+    }
+
+    /**
+     * Gear 5 Gum-Gum Star Gun impact: colossal star-punch boom + sparkly cartoon star chimes!
+     */
+    playStarGunImpact() {
+      this._noise(0.2, 0.38, 1200);
+      this._tone({ type: 'triangle', freq: 320, endFreq: 52, duration: 0.28, gain: 0.3 });
+      // Cartoon spinning-stars sparkle arpeggio!
+      const stars = [880, 1174.66, 1396.91, 1760];
+      stars.forEach((f, idx) => {
+        this._tone({ type: 'triangle', freq: f, endFreq: f * 1.06, duration: 0.11, delay: 0.06 + idx * 0.045, gain: 0.14 });
+      });
+    }
+
     playEnemyHit() {
       this._noise(0.11, 0.28, 900);
       this._tone({ type: 'sawtooth', freq: 150, endFreq: 55, duration: 0.15, gain: 0.22 });

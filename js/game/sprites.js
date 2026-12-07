@@ -277,21 +277,24 @@
       const leftLegY = isJump ? -5.6 : -5;
       const rightLegY = isJump ? -4.4 : -5;
 
-      // Blue denim shorts with white fuzzy cuffs + shins + sandals (hide front leg when stretching kick!)
+      // Blue denim shorts with white fuzzy cuffs + shins + sandals (lift whole front leg + shorts cuff on Gum-Gum Whip!)
       px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY, 3.4, 2.4, '#2563eb');
       px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 2.2, 3.4, 0.8, '#f8fafc');
       px(ctx, ox, oy, u, -3.8 - stride * 0.8, leftLegY + 3, 2.2, 1.3, '#f1c27d');
       px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 4.1, 3.6, 1, '#92400e');
-      px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY, 3.4, 2.4, '#3b82f6');
-      px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY + 2.2, 3.4, 0.8, '#f8fafc');
-      if (!hideFrontLeg) {
-        if (isKick) {
-          px(ctx, ox, oy, u, 4.2, -7.2, 12.0, 2.2, '#f1c27d');
-          px(ctx, ox, oy, u, 15.6, -7.8, 3.6, 3.4, '#92400e');
-        } else {
-          px(ctx, ox, oy, u, 1.6 + stride * 0.8, rightLegY + 3, 2.2, 1.3, '#f1c27d');
-          px(ctx, ox, oy, u, 1.1 + stride * 0.8, rightLegY + 4.1, 3.6, 1, '#92400e');
+      if (hideFrontLeg || isKick) {
+        // Raised horizontal shorts leg + white fuzzy cuff lifted up at the hip!
+        px(ctx, ox, oy, u, 1.0, -7.2, 3.6, 2.8, '#3b82f6');
+        px(ctx, ox, oy, u, 4.2, -7.2, 0.9, 2.8, '#f8fafc');
+        if (!hideFrontLeg) {
+          px(ctx, ox, oy, u, 5.0, -6.9, 11.2, 2.2, '#f1c27d');
+          px(ctx, ox, oy, u, 15.6, -7.5, 3.6, 3.4, '#92400e');
         }
+      } else {
+        px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY, 3.4, 2.4, '#3b82f6');
+        px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY + 2.2, 3.4, 0.8, '#f8fafc');
+        px(ctx, ox, oy, u, 1.6 + stride * 0.8, rightLegY + 3, 2.2, 1.3, '#f1c27d');
+        px(ctx, ox, oy, u, 1.1 + stride * 0.8, rightLegY + 4.1, 3.6, 1, '#92400e');
       }
 
       // Open red pirate vest + golden buttons + iconic X chest scar + yellow waist sash
@@ -376,19 +379,22 @@
       px(ctx, ox, oy, u, 6.4, -14.2 - cloudBob * 0.4, 3.2, 2.8, '#e2e8f0');
       px(ctx, ox, oy, u, 3.2, -18.2 - cloudBob * 0.6, 5.0, 2.0, '#ffffff');
 
-      // White shorts + bare shins + sandals (hide front leg when stretching Gear 5 kick!)
+      // White shorts + bare shins + sandals (lift whole front leg + shorts cuff on Gear 5 Whip!)
       px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY, 3.4, 2.8, '#f8fafc');
       px(ctx, ox, oy, u, -3.8 - stride * 0.8, leftLegY + 2.8, 2.2, 1.4, '#f1c27d');
       px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 4.1, 3.6, 1, '#92400e');
-      px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY, 3.4, 2.8, '#e2e8f0');
-      if (!hideFrontLeg) {
-        if (isKick) {
-          px(ctx, ox, oy, u, 4.2, -7.2, 12.4, 2.4, '#f8fafc');
-          px(ctx, ox, oy, u, 16.0, -8.2, 4.0, 4.2, '#ffffff');
-        } else {
-          px(ctx, ox, oy, u, 1.6 + stride * 0.8, rightLegY + 2.8, 2.2, 1.4, '#f1c27d');
-          px(ctx, ox, oy, u, 1.1 + stride * 0.8, rightLegY + 4.1, 3.6, 1, '#92400e');
+      if (hideFrontLeg || isKick) {
+        // Raised horizontal white shorts leg lifted up at the hip!
+        px(ctx, ox, oy, u, 1.0, -7.2, 3.8, 2.8, '#e2e8f0');
+        px(ctx, ox, oy, u, 4.1, -7.2, 0.9, 2.8, '#ffffff');
+        if (!hideFrontLeg) {
+          px(ctx, ox, oy, u, 5.0, -6.9, 11.6, 2.4, '#f8fafc');
+          px(ctx, ox, oy, u, 16.0, -7.9, 4.0, 4.2, '#ffffff');
         }
+      } else {
+        px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY, 3.4, 2.8, '#e2e8f0');
+        px(ctx, ox, oy, u, 1.6 + stride * 0.8, rightLegY + 2.8, 2.2, 1.4, '#f1c27d');
+        px(ctx, ox, oy, u, 1.1 + stride * 0.8, rightLegY + 4.1, 3.6, 1, '#92400e');
       }
 
       // Open white pirate coat + iconic X chest scar + glowing purple waist sash
@@ -862,10 +868,160 @@
     ctx.restore();
   }
 
+  /**
+   * Draw a crisp 5-pointed cartoon star (used for Gear 5's Gum-Gum Star Gun!).
+   */
+  function drawStarShape(ctx, cx, cy, outerR, innerR, rot, fill, stroke) {
+    ctx.save();
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.rotate(rot || 0);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const sx = Math.cos(a) * r;
+      const sy = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill || '#fde047';
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draw Gear 5 Luffy's iconic GUM-GUM STAR GUN (White Star Gun)!
+   * Giant inflated blazing white + Haki fist with swirling wind rings,
+   * crackling Conqueror's lightning, and a glowing star crest!
+   */
+  function drawStarGunPunch(ctx, x1, y1, x2, y2, opts) {
+    const o = opts || {};
+    const inflate = TG.Util.clamp(typeof o.inflate === 'number' ? o.inflate : 1, 0.35, 1.3);
+    const time = o.time || 0;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const ang = Math.atan2(dy, dx);
+
+    ctx.save();
+    // 1. Thick blazing white stretched forearm with purple Gear 5 outline
+    const armThick = Math.round(14 + 6 * inflate);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#7e22ce';
+    ctx.lineWidth = armThick + 6;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x1), Math.round(y1));
+    ctx.lineTo(Math.round(x2), Math.round(y2));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = armThick;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x1), Math.round(y1));
+    ctx.lineTo(Math.round(x2), Math.round(y2));
+    ctx.stroke();
+
+    // 2. Swirling wind-spin rings & crackling crimson/gold Haki lightning along the arm!
+    const ringCount = Math.max(2, Math.floor(dist / 68));
+    for (let r = 1; r <= ringCount; r++) {
+      const frac = r / (ringCount + 0.6);
+      const rx = x1 + dx * frac;
+      const ry = y1 + dy * frac;
+      const pulse = 1 + Math.sin(time * 28 + r * 2) * 0.14;
+      ctx.save();
+      ctx.translate(Math.round(rx), Math.round(ry));
+      ctx.rotate(ang);
+      ctx.strokeStyle = r % 2 === 0 ? 'rgba(254, 240, 138, 0.85)' : 'rgba(233, 213, 255, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 7, Math.round((18 + 7 * inflate) * pulse), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crimson-black Conqueror's Haki lightning arcs crackling from shoulder to fist
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x1), Math.round(y1));
+    for (let s = 1; s <= 5; s++) {
+      const frac = s / 6;
+      const jitter = (s % 2 === 0 ? 1 : -1) * (14 + Math.sin(time * 40 + s * 3) * 6);
+      ctx.lineTo(
+        Math.round(x1 + dx * frac - Math.sin(ang) * jitter),
+        Math.round(y1 + dy * frac + Math.cos(ang) * jitter)
+      );
+    }
+    ctx.lineTo(Math.round(x2), Math.round(y2));
+    ctx.stroke();
+
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // 3. MASSIVE INFLATED STAR GUN FIST!
+    const fistR = Math.round(28 * inflate);
+    ctx.save();
+    ctx.translate(Math.round(x2), Math.round(y2));
+    ctx.rotate(ang);
+
+    // Outer blazing white/gold Gear 5 flame aura
+    const aura = ctx.createRadialGradient(0, 0, fistR * 0.4, 0, 0, fistR * 1.9);
+    aura.addColorStop(0, 'rgba(254, 249, 195, 0.92)');
+    aura.addColorStop(0.5, 'rgba(216, 180, 254, 0.52)');
+    aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, fistR * 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Blazing white flame spikes around the fist
+    ctx.fillStyle = '#ffffff';
+    for (let f = 0; f < 6; f++) {
+      const fa = (f * Math.PI) / 3 + time * 12;
+      const fx = Math.cos(fa) * (fistR * 0.92);
+      const fy = Math.sin(fa) * (fistR * 0.92);
+      ctx.fillRect(Math.round(fx - 6), Math.round(fy - 6), 12, 12);
+    }
+
+    // Giant blocky 16-bit Haki-coated white/obsidian fist
+    const fw = Math.round(fistR * 2.1);
+    const fh = Math.round(fistR * 1.85);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(-fw / 2 - 4, -fh / 2 - 4, fw + 8, fh + 8);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-fw / 2 - 2, -fh / 2 - 2, fw + 4, fh + 4);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-fw / 2, -fh / 2, fw, fh);
+    // Haki knuckle armor bands on front of fist
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fillRect(Math.round(fw * 0.08), -fh / 2 + 2, Math.round(fw * 0.42), fh - 4);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(Math.round(fw * 0.04), -fh / 2 + 4, 4, fh - 8);
+    // Knuckle dividers
+    ctx.fillStyle = '#e9d5ff';
+    ctx.fillRect(Math.round(fw * 0.14), -Math.round(fh * 0.22), Math.round(fw * 0.3), 3);
+    ctx.fillRect(Math.round(fw * 0.14), Math.round(fh * 0.14), Math.round(fw * 0.3), 3);
+
+    // Glowing golden Star Gun crest right on the giant fist!
+    drawStarShape(ctx, -Math.round(fw * 0.14), 0, Math.round(fistR * 0.56), Math.round(fistR * 0.24), time * 9, '#fde047', '#ffffff');
+
+    ctx.restore();
+    ctx.restore();
+  }
+
   TG.Game.Sprites = {
     drawHero,
     drawAlien,
     drawStretchyArm,
+    drawStarShape,
+    drawStarGunPunch,
     drawVolcanoRock,
     drawStoneDoorway,
     drawTreasureChest

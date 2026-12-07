@@ -174,6 +174,13 @@
       const store2 = new TG.Core.StorageManager(makeMemoryStorage(), 'test_save_2');
       const imp = store2.importJSON(exported);
       H.assert(imp.ok && imp.count === 2, 'Import should restore both profiles');
+
+      // Suggestion Box local save & delete
+      const sug = store.addSuggestion('Add a space racing typing game!');
+      H.assert(sug && sug.text === 'Add a space racing typing game!');
+      H.assertEqual(store.getSuggestions().length, 1);
+      store.deleteSuggestion(sug.id);
+      H.assertEqual(store.getSuggestions().length, 0);
     });
 
     it('recovers cleanly from corrupted localStorage JSON', () => {
@@ -397,8 +404,22 @@
       f.handleChar(w[w.length - 1]);
       H.assertEqual(f.phase, 'alien_ko');
       H.assertEqual(f._finisherActive, true, 'Luffy last letter must trigger grab-and-ram Rocket finisher');
+      H.assertEqual(f._finisherType, 'rocket', 'Regular Luffy must use Gum-Gum Rocket finisher');
       for (let s = 0; s < 15; s++) f.update(0.05);
       H.assertEqual(f._finisherRamHit, true, 'Luffy finisher must ram into the alien mid-sequence');
+    });
+
+    it('triggers Gear 5 Gum-Gum Star Gun finisher with cartoon star burst on last letter', () => {
+      const g5 = new TG.Game.StreetAlienFighter({ difficulty: 'easy', characterId: 'luffy_g5', rng: makeRng(19) });
+      const w = g5.word;
+      for (let i = 0; i < w.length; i++) g5.handleChar(w[i]);
+      H.assertEqual(g5.phase, 'alien_ko');
+      H.assertEqual(g5._finisherActive, true, 'Gear 5 last letter must trigger finisher');
+      H.assertEqual(g5._finisherType, 'star_gun', 'Gear 5 must use Gum-Gum Star Gun instead of Rocket');
+      for (let s = 0; s < 14; s++) g5.update(0.05);
+      H.assertEqual(g5._finisherRamHit, true, 'Gear 5 Star Gun must smash into the alien mid-sequence');
+      const starParticles = g5._particles.filter((p) => p.shape === 'star');
+      H.assert(starParticles.length >= 10, 'Gear 5 Star Gun must burst cartoon stars on impact');
     });
   });
 
@@ -459,6 +480,33 @@
       H.assert(r3.newlyUnlockedHeroes.includes('Monkey D. Luffy (Gear 5)'), '3rd game clear must unlock Gear 5');
       H.assertEqual(Chars.isUnlocked('luffy_g5', prof), true);
       H.assertEqual(store.setSelectedCharacter('luffy_g5'), true);
+    });
+  });
+
+  H.describe('Suggestion Form Validation & Payload Encoding', (it) => {
+    it('enforces sanity checks on optional Name and required Suggestion fields', () => {
+      const val = TG.UI.validateSuggestion;
+      H.assertEqual(val('', '').ok, false, 'Empty suggestion must fail');
+      H.assertEqual(val('Alex', 'hi').ok, false, 'Too-short suggestion (<5 chars) must fail');
+      H.assertEqual(val('', '!!!!!').ok, false, 'Punctuation-only suggestion must fail');
+      H.assertEqual(val('', 'aaaaaa').ok, false, 'Repeated single-char spam must fail');
+      H.assertEqual(val('A'.repeat(45), 'Add a cool ninja boss!').ok, false, 'Over-length name must fail');
+
+      // Valid with optional empty name
+      const okNoName = val('', 'Add a boss rush mode!');
+      H.assertEqual(okNoName.ok, true);
+      H.assertEqual(okNoName.name, '');
+      H.assertEqual(okNoName.idea, 'Add a boss rush mode!');
+
+      // Valid with name & strips unsafe angle brackets
+      const okWithName = val('<b>Sanan</b>', 'Add a volcano dragon!');
+      H.assertEqual(okWithName.ok, true);
+      H.assertEqual(okWithName.name, 'bSanan/b');
+
+      // Encodes exact Google Form entry IDs
+      const payload = TG.UI.buildSuggestionPayload('Sanan', 'Add dragon boss').toString();
+      H.assert(payload.includes('entry.105128923=Sanan'), 'Must encode Name entry ID');
+      H.assert(payload.includes('entry.117395031=Add+dragon+boss'), 'Must encode Idea entry ID');
     });
   });
 

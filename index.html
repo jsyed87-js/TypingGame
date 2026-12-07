@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sanan's Typing Game</title>
-  <link rel="icon" type="image/png" href="assets/icon.png?v=1.0.2">
-  <link rel="stylesheet" href="css/tokens.css?v=1.0.2">
-  <link rel="stylesheet" href="css/styles.css?v=1.0.2">
+  <link rel="icon" type="image/png" href="assets/icon.png?v=1.0.8">
+  <link rel="stylesheet" href="css/tokens.css?v=1.0.8">
+  <link rel="stylesheet" href="css/styles.css?v=1.0.8">
 </head>
 <body>
   <!-- ==================== ARCADE TITLE SPLASH SCREEN ==================== -->
@@ -124,6 +124,40 @@
             </div>
           </div>
         </article>
+      </section>
+
+      <!-- BOTTOM ARCADE IDEA & SUGGESTION STATION (DIRECT GOOGLE FORM) -->
+      <section class="suggestion-bar" aria-label="Suggestion Box">
+        <div class="suggestion-hero-row">
+          <div class="suggestion-badge-wrap">
+            <div class="idea-bulb" aria-hidden="true">&#128161;</div>
+            <div>
+              <strong class="suggestion-welcome">Welcome to Sanan's Idea Center !!!</strong>
+              <div id="suggestionStatus" class="suggestion-status">Got an idea for a new hero, level, trap, or boss? Send it straight to Sanan for the next update!</div>
+            </div>
+          </div>
+        </div>
+        <form id="suggestionForm" class="suggestion-form" novalidate>
+          <input
+            id="suggestionNameInput"
+            class="text-input suggestion-name-input"
+            type="text"
+            maxlength="40"
+            autocomplete="nickname"
+            placeholder="Your Name (optional)"
+            aria-label="Your Name (optional)"
+          >
+          <input
+            id="suggestionInput"
+            class="text-input suggestion-idea-input"
+            type="text"
+            maxlength="300"
+            placeholder="Type your suggestion for the next update..."
+            aria-label="Your Suggestion"
+            required
+          >
+          <button id="suggestionSendBtn" class="btn btn-idea-online" type="submit">Send Idea! &#128640;</button>
+        </form>
       </section>
     </main>
 
@@ -323,25 +357,37 @@
     </div>
   </div>
 
+  <!-- ==================== SUGGESTION SUBMITTED SUCCESS POPUP ==================== -->
+  <div id="suggestionSuccessOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="Suggestion Sent">
+    <div class="overlay-card">
+      <div class="success-icon-badge" aria-hidden="true">&#128640;</div>
+      <h2 class="victory-title" style="font-size:2.1rem; margin-bottom:6px;">IDEA SENT!</h2>
+      <p id="suggestionSuccessMsg" class="result-sub">Awesome! Your suggestion was sent to Sanan for the next update!</p>
+      <div class="overlay-actions">
+        <button id="suggestionSuccessCloseBtn" class="btn btn-gold" type="button">Awesome! Back to Arcade</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Canonical SCRIPT_MANIFEST load order with cache-busting (verified by dev/verify.ps1) -->
-  <script defer src="js/core/namespace.js?v=1.0.2"></script>
-  <script defer src="js/core/contracts.js?v=1.0.2"></script>
-  <script defer src="js/core/event-bus.js?v=1.0.2"></script>
-  <script defer src="js/core/storage.js?v=1.0.2"></script>
-  <script defer src="js/core/audio.js?v=1.0.2"></script>
-  <script defer src="js/core/music.js?v=1.0.2"></script>
-  <script defer src="js/core/input.js?v=1.0.2"></script>
-  <script defer src="js/game/word-bank.js?v=1.0.2"></script>
-  <script defer src="js/game/typing-metrics.js?v=1.0.2"></script>
-  <script defer src="js/game/characters.js?v=1.0.2"></script>
-  <script defer src="js/game/sprites.js?v=1.0.2"></script>
-  <script defer src="js/game/platformer.js?v=1.0.2"></script>
-  <script defer src="js/game/dungeon.js?v=1.0.2"></script>
-  <script defer src="js/game/fighter.js?v=1.0.2"></script>
-  <script defer src="js/ui/keyboard-hint.js?v=1.0.2"></script>
-  <script defer src="js/ui/carousel.js?v=1.0.2"></script>
-  <script defer src="js/ui/seasons.js?v=1.0.2"></script>
-  <script defer src="js/ui/screens.js?v=1.0.2"></script>
-  <script defer src="js/main.js?v=1.0.2"></script>
+  <script defer src="js/core/namespace.js?v=1.0.8"></script>
+  <script defer src="js/core/contracts.js?v=1.0.8"></script>
+  <script defer src="js/core/event-bus.js?v=1.0.8"></script>
+  <script defer src="js/core/storage.js?v=1.0.8"></script>
+  <script defer src="js/core/audio.js?v=1.0.8"></script>
+  <script defer src="js/core/music.js?v=1.0.8"></script>
+  <script defer src="js/core/input.js?v=1.0.8"></script>
+  <script defer src="js/game/word-bank.js?v=1.0.8"></script>
+  <script defer src="js/game/typing-metrics.js?v=1.0.8"></script>
+  <script defer src="js/game/characters.js?v=1.0.8"></script>
+  <script defer src="js/game/sprites.js?v=1.0.8"></script>
+  <script defer src="js/game/platformer.js?v=1.0.8"></script>
+  <script defer src="js/game/dungeon.js?v=1.0.8"></script>
+  <script defer src="js/game/fighter.js?v=1.0.8"></script>
+  <script defer src="js/ui/keyboard-hint.js?v=1.0.8"></script>
+  <script defer src="js/ui/carousel.js?v=1.0.8"></script>
+  <script defer src="js/ui/seasons.js?v=1.0.8"></script>
+  <script defer src="js/ui/screens.js?v=1.0.8"></script>
+  <script defer src="js/main.js?v=1.0.8"></script>
 </body>
 </html>

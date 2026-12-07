@@ -15,6 +15,68 @@
     fighter: 'Street Alien Fighter'
   };
 
+  const SUGGESTION_FORM = {
+    actionUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSeWCztb6AiDKsA9IqvMGz9jmaekJ2n0xwguLJYDawNghsBrGg/formResponse',
+    prefillUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSeWCztb6AiDKsA9IqvMGz9jmaekJ2n0xwguLJYDawNghsBrGg/viewform?usp=pp_url',
+    nameEntry: 'entry.105128923',
+    ideaEntry: 'entry.117395031',
+    timeoutMs: 8000,
+    cooldownMs: 4000
+  };
+
+  /**
+   * Pure validation & sanitization for the Suggestion Box (unit-tested!).
+   * @param {string} rawName Optional player name
+   * @param {string} rawIdea Required suggestion text
+   * @returns {{ok: boolean, name: string, idea: string, field?: 'name'|'idea', error?: string}}
+   */
+  function validateSuggestion(rawName, rawIdea) {
+    const clean = (s) =>
+      String(s || '')
+        .replace(/[\u0000-\u001F\u007F]/g, ' ')
+        .replace(/[<>]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const name = clean(rawName);
+    const idea = clean(rawIdea);
+
+    if (name.length > 40) {
+      return { ok: false, name, idea, field: 'name', error: 'Name must be 40 characters or fewer.' };
+    }
+    if (!idea) {
+      return { ok: false, name, idea, field: 'idea', error: 'Please type your suggestion before sending!' };
+    }
+    if (idea.length < 5) {
+      return { ok: false, name, idea, field: 'idea', error: 'Please write at least 5 characters for your suggestion!' };
+    }
+    if (idea.length > 300) {
+      return { ok: false, name, idea, field: 'idea', error: 'Suggestion must be 300 characters or fewer.' };
+    }
+    if (!/[a-zA-Z0-9]/.test(idea)) {
+      return { ok: false, name, idea, field: 'idea', error: 'Please include letters or words in your suggestion!' };
+    }
+    // Reject single-character keyboard-mash spam like "aaaaaaaa"
+    if (/^(.)\1{4,}$/.test(idea.replace(/\s+/g, ''))) {
+      return { ok: false, name, idea, field: 'idea', error: 'Please write a real idea (not repeated letters)!' };
+    }
+
+    return { ok: true, name, idea };
+  }
+
+  /**
+   * Encode form body for Google Forms direct POST submission.
+   * @param {string} name
+   * @param {string} idea
+   * @returns {URLSearchParams}
+   */
+  function buildSuggestionPayload(name, idea) {
+    const params = new URLSearchParams();
+    params.append(SUGGESTION_FORM.nameEntry, name || '');
+    params.append(SUGGESTION_FORM.ideaEntry, idea);
+    return params;
+  }
+
   class AppController {
     constructor() {
       this._els = this._queryElements();
@@ -33,6 +95,8 @@
       this._hubBgScene = null;
       this._splashDismissed = false;
       this._musicVizRaf = null;
+      this._suggestionSending = false;
+      this._lastSuggestionAt = 0;
       this._iconClickCount = 0;
       this._viewW = 1120;
       this._lastCssW = 0;
@@ -171,7 +235,17 @@
         seasonOverlay: id('seasonOverlay'),
         seasonAutoInfo: id('seasonAutoInfo'),
         seasonGrid: id('seasonGrid'),
-        seasonCloseBtn: id('seasonCloseBtn')
+        seasonCloseBtn: id('seasonCloseBtn'),
+
+        // Bottom Suggestion Box (Direct Google Form) & Success Popup
+        suggestionForm: id('suggestionForm'),
+        suggestionNameInput: id('suggestionNameInput'),
+        suggestionInput: id('suggestionInput'),
+        suggestionSendBtn: id('suggestionSendBtn'),
+        suggestionStatus: id('suggestionStatus'),
+        suggestionSuccessOverlay: id('suggestionSuccessOverlay'),
+        suggestionSuccessMsg: id('suggestionSuccessMsg'),
+        suggestionSuccessCloseBtn: id('suggestionSuccessCloseBtn')
       };
     }
 
@@ -246,6 +320,14 @@
 
       // Allow Left/Right arrow keys when Character Select Carousel is open!
       global.addEventListener('keydown', (ev) => {
+        if (e.suggestionSuccessOverlay && !e.suggestionSuccessOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Escape' || ev.key === 'Enter') {
+            ev.preventDefault();
+            e.suggestionSuccessOverlay.classList.add('hidden');
+          }
+          return;
+        }
+
         if (!e.seasonOverlay.classList.contains('hidden')) {
           if (ev.key === 'Escape') {
             ev.preventDefault();
@@ -372,6 +454,29 @@
         this._openSeasonModal();
       });
       e.seasonCloseBtn.addEventListener('click', () => e.seasonOverlay.classList.add('hidden'));
+
+      // Bottom Suggestion Form (Direct Google Form POST with validation & success popup!)
+      if (e.suggestionForm) {
+        e.suggestionForm.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          this._submitSuggestionOnline();
+        });
+      }
+      if (e.suggestionInput) {
+        e.suggestionInput.addEventListener('input', () => {
+          e.suggestionInput.classList.remove('is-invalid');
+        });
+      }
+      if (e.suggestionNameInput) {
+        e.suggestionNameInput.addEventListener('input', () => {
+          e.suggestionNameInput.classList.remove('is-invalid');
+        });
+      }
+      if (e.suggestionSuccessCloseBtn) {
+        e.suggestionSuccessCloseBtn.addEventListener('click', () => {
+          e.suggestionSuccessOverlay.classList.add('hidden');
+        });
+      }
 
       // Integrated Music Selection Modal
       e.musicBtn.addEventListener('click', () => {
@@ -568,6 +673,123 @@
       e.bestFighter.textContent = this._formatGameBest(prof, 'fighter', ['easy', 'hard', 'ultra'], 20);
 
       this._renderGamePreviews(prof.selectedCharacter);
+    }
+
+    /**
+     * Validate and submit Name (optional) + Suggestion (required) directly to Google Forms.
+     * Handles offline checks, double-submit cooldown, timeouts, opaque CORS responses, and errors cleanly.
+     */
+    async _submitSuggestionOnline() {
+      const e = this._els;
+      if (this._suggestionSending) return;
+
+      const setStatus = (msg, mode) => {
+        e.suggestionStatus.textContent = msg;
+        e.suggestionStatus.classList.remove('is-success', 'is-error');
+        if (mode === 'success') e.suggestionStatus.classList.add('is-success');
+        if (mode === 'error') e.suggestionStatus.classList.add('is-error');
+      };
+
+      e.suggestionNameInput.classList.remove('is-invalid');
+      e.suggestionInput.classList.remove('is-invalid');
+
+      const check = validateSuggestion(e.suggestionNameInput.value, e.suggestionInput.value);
+      if (!check.ok) {
+        TG.Core.audio.playStumble();
+        if (check.field === 'name') {
+          e.suggestionNameInput.classList.add('is-invalid');
+          e.suggestionNameInput.focus();
+        } else {
+          e.suggestionInput.classList.add('is-invalid');
+          e.suggestionInput.focus();
+        }
+        setStatus(check.error, 'error');
+        return;
+      }
+
+      const now = Date.now();
+      if (now - this._lastSuggestionAt < SUGGESTION_FORM.cooldownMs) {
+        setStatus('Hold on a second before sending another suggestion!', 'error');
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        TG.Core.audio.playStumble();
+        setStatus('You are currently offline! Connect to the internet to send your suggestion.', 'error');
+        return;
+      }
+
+      this._suggestionSending = true;
+      e.suggestionSendBtn.disabled = true;
+      const origLabel = e.suggestionSendBtn.textContent;
+      e.suggestionSendBtn.textContent = 'Sending...';
+      setStatus('Sending your idea to Sanan...', null);
+
+      const payload = buildSuggestionPayload(check.name, check.idea);
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timeoutId = controller
+        ? setTimeout(() => controller.abort(), SUGGESTION_FORM.timeoutMs)
+        : null;
+
+      try {
+        // Google Forms /formResponse does not send CORS headers, so mode:'no-cors' delivers the POST cleanly.
+        // Network/DNS/timeout/firewall failures reject here; standard non-opaque non-2xx statuses are also checked.
+        const resp = await fetch(SUGGESTION_FORM.actionUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: payload.toString(),
+          signal: controller ? controller.signal : undefined
+        });
+
+        if (resp && resp.type !== 'opaque' && !resp.ok) {
+          throw new Error('HTTP ' + resp.status);
+        }
+
+        // Success! Clear/reset both inputs, celebrate with sparks + sound, and show success popup!
+        this._lastSuggestionAt = Date.now();
+        e.suggestionNameInput.value = '';
+        e.suggestionInput.value = '';
+        TG.Core.audio.playVictory();
+        setStatus('Got another idea? Feel free to send more anytime!', 'success');
+
+        const who = check.name ? ('Thanks, ' + check.name + '! ') : 'Awesome! ';
+        e.suggestionSuccessMsg.textContent = who + 'Your suggestion was sent to Sanan for the next update!';
+        e.suggestionSuccessOverlay.classList.remove('hidden');
+
+        const reduced = TG.Core.storage.getActiveProfile().settings.reducedMotion;
+        if (!reduced) {
+          const rect = e.suggestionSendBtn.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const cols = ['#fde047', '#38bdf8', '#f472b6', '#4ade80', '#fb923c'];
+          for (let i = 0; i < 16; i++) {
+            const sp = document.createElement('span');
+            sp.className = 'icon-spark';
+            const ang = (Math.PI * 2 * i) / 16;
+            const dist = 48 + Math.random() * 38;
+            sp.style.left = Math.round(cx - 4) + 'px';
+            sp.style.top = Math.round(cy - 4) + 'px';
+            sp.style.background = cols[i % cols.length];
+            sp.style.setProperty('--dx', Math.round(Math.cos(ang) * dist) + 'px');
+            sp.style.setProperty('--dy', Math.round(Math.sin(ang) * dist) + 'px');
+            document.body.appendChild(sp);
+            setTimeout(() => sp.remove(), 700);
+          }
+        }
+      } catch (err) {
+        TG.Core.audio.playStumble();
+        const isTimeout = err && err.name === 'AbortError';
+        const reason = isTimeout
+          ? 'Connection timed out while contacting Google Forms. Please try again!'
+          : 'Could not reach Google Forms right now (' + (err && err.message ? err.message : 'network error') + '). Please check your internet and try again!';
+        setStatus(reason, 'error');
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+        this._suggestionSending = false;
+        e.suggestionSendBtn.disabled = false;
+        e.suggestionSendBtn.textContent = origLabel;
+      }
     }
 
     /**
@@ -1904,5 +2126,8 @@
     }
   }
 
+  TG.UI.validateSuggestion = validateSuggestion;
+  TG.UI.buildSuggestionPayload = buildSuggestionPayload;
+  TG.UI.SUGGESTION_FORM = SUGGESTION_FORM;
   TG.UI.AppController = AppController;
 })(window);

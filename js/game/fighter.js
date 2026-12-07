@@ -81,6 +81,7 @@
       this.lastAttackType = 'punch';
       this._attackCount = 0;
       this._finisherActive = false;
+      this._finisherType = null;
       this._finisherT = 0;
       this._finisherRamHit = false;
       this._alienHurtAnim = 0;
@@ -110,6 +111,7 @@
       this._playerPunchAnim = 0;
       this._alienHurtAnim = 0;
       this._finisherActive = false;
+      this._finisherType = null;
       this._finisherT = 0;
       this._finisherRamHit = false;
 
@@ -136,6 +138,27 @@
           maxLife: 0.48,
           color,
           size: 4 + Math.random() * 4
+        });
+      }
+    }
+
+    _spawnStarBurst(x, y, count) {
+      const palette = ['#fde047', '#ffffff', '#38bdf8', '#e9d5ff', '#facc15'];
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+        const spd = 90 + Math.random() * 210;
+        this._particles.push({
+          shape: 'star',
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 55,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+          color: palette[i % palette.length],
+          size: 9 + Math.random() * 7,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 6)
         });
       }
     }
@@ -227,19 +250,23 @@
           this.metrics.recordWordComplete();
           this.phase = 'alien_ko';
           if (isStretchy) {
-            // LUFFY / GEAR 5 EPIC LAST-LETTER FINISHER: STRETCH, GRAB & RAM INTO THE ENEMY!
             this._finisherActive = true;
             this._finisherT = 0;
             this._finisherRamHit = false;
             this._playerPunchAnim = 0;
-            this._transitionTimer = this.level === MAX_LEVEL ? 1.55 : 1.12;
-            TG.Core.audio.playRocketRam();
-            this._spawnFloatText(
-              this.characterId === 'luffy_g5' ? 'GEAR 5 ROCKET!' : 'GOMU ROCKET!',
-              520,
-              240,
-              '#fde047'
-            );
+            if (this.characterId === 'luffy_g5') {
+              // GEAR 5 EPIC LAST-LETTER FINISHER: GUM-GUM STAR GUN (WHITE STAR GUN)!
+              this._finisherType = 'star_gun';
+              this._transitionTimer = this.level === MAX_LEVEL ? 1.75 : 1.38;
+              TG.Core.audio.playStarGunLaunch();
+              this._spawnFloatText('GUM-GUM STAR GUN!', 520, 232, '#fef08a');
+            } else {
+              // LUFFY EPIC LAST-LETTER FINISHER: STRETCH, GRAB & RAM (GOMU ROCKET)!
+              this._finisherType = 'rocket';
+              this._transitionTimer = this.level === MAX_LEVEL ? 1.55 : 1.12;
+              TG.Core.audio.playRocketRam();
+              this._spawnFloatText('GOMU ROCKET!', 520, 240, '#fde047');
+            }
           } else {
             TG.Core.audio.playPunch();
             TG.Core.audio.playAlienDown();
@@ -314,7 +341,8 @@
         p.life -= dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vy += 300 * dt;
+        p.vy += (p.shape === 'star' ? 180 : 300) * dt;
+        if (p.vrot) p.rot += p.vrot * dt;
         if (p.life <= 0) this._particles.splice(i, 1);
       }
 
@@ -351,15 +379,29 @@
         }
       } else if (this.phase === 'alien_ko') {
         if (this._finisherActive) {
-          this._finisherT = Math.min(1, this._finisherT + dt / 0.85);
-          // Trigger massive impact burst + alien knockdown sound at exact moment Luffy RAMS into the alien!
-          if (!this._finisherRamHit && this._finisherT >= 0.62) {
-            this._finisherRamHit = true;
-            this._shakeTimer = 0.34;
-            TG.Core.audio.playAlienDown();
-            this._spawnBurst(795, 330, '#fde047', 28);
-            this._spawnBurst(795, 330, '#ef4444', 16);
-            this._spawnFloatText('BOOM! KO!', 795, 240, '#4ade80');
+          if (this._finisherType === 'star_gun') {
+            this._finisherT = Math.min(1, this._finisherT + dt / 1.05);
+            // Trigger massive Gum-Gum Star Gun impact burst + cartoon stars at exact punch contact!
+            if (!this._finisherRamHit && this._finisherT >= 0.58) {
+              this._finisherRamHit = true;
+              this._shakeTimer = 0.42;
+              TG.Core.audio.playStarGunImpact();
+              TG.Core.audio.playAlienDown();
+              this._spawnStarBurst(795, 312, 18);
+              this._spawnBurst(795, 312, '#ffffff', 16);
+              this._spawnFloatText('★ STAR KO! ★', 795, 232, '#fde047');
+            }
+          } else {
+            this._finisherT = Math.min(1, this._finisherT + dt / 0.85);
+            // Trigger massive impact burst + alien knockdown sound at exact moment Luffy RAMS into the alien!
+            if (!this._finisherRamHit && this._finisherT >= 0.62) {
+              this._finisherRamHit = true;
+              this._shakeTimer = 0.34;
+              TG.Core.audio.playAlienDown();
+              this._spawnBurst(795, 330, '#fde047', 28);
+              this._spawnBurst(795, 330, '#ef4444', 16);
+              this._spawnFloatText('BOOM! KO!', 795, 240, '#4ade80');
+            }
           }
         }
         this._transitionTimer -= dt;
@@ -512,9 +554,36 @@
       const alienLunging = isStretchy && (this.phase === 'stunned' || this.phase === 'player_ko_fall');
       let alienX = (alienLunging ? basePlayerX + 125 : baseAlienX) + offsetX;
 
-      // Luffy Last-Letter Finisher: 0..0.32 grab alien -> 0.32..0.64 rocket-ram into alien -> 0.64..1.0 bounce back + alien KO!
+      // Luffy Rocket OR Gear 5 Gum-Gum Star Gun Last-Letter Finisher!
       const finisherOn = this._finisherActive && this.phase === 'alien_ko';
-      if (finisherOn) {
+      const isStarGun = finisherOn && this._finisherType === 'star_gun';
+      const isRocket = finisherOn && !isStarGun;
+      if (isStarGun) {
+        if (this._finisherT < 0.44) {
+          // Phase 1: Gear 5 leaps forward-up while stretching his Star Gun arm WAY, WAY BACK across the left side!
+          const w = this._finisherT / 0.44;
+          const easeOut = 1 - Math.pow(1 - w, 2);
+          playerX = TG.Util.lerp(basePlayerX, basePlayerX + 170, easeOut) + offsetX;
+          playerY = streetY - Math.sin(w * Math.PI * 0.85) * 44;
+          playerTilt = 0.18 + Math.sin(w * Math.PI * 5) * 0.14;
+        } else if (this._finisherT < 0.68) {
+          // Phase 2: Massive elastic snap-forward across the street + giant Star Gun punch SMASH!
+          const dash = TG.Util.clamp((this._finisherT - 0.44) / 0.16, 0, 1);
+          playerX = TG.Util.lerp(basePlayerX + 170, baseAlienX - 245, dash) + offsetX;
+          playerY = streetY - Math.sin(dash * Math.PI) * 28;
+          playerTilt = 0.36;
+          if (this._finisherT >= 0.58) {
+            const impactPush = (this._finisherT - 0.58) / 0.1;
+            alienX = (baseAlienX + Math.round(impactPush * 34)) + offsetX;
+          }
+        } else {
+          // Phase 3: Alien sent flying back seeing cartoon stars + Gear 5 lands in victory!
+          const back = Math.min(1, (this._finisherT - 0.68) / 0.32);
+          playerX = TG.Util.lerp(baseAlienX - 245, baseAlienX - 335, back) + offsetX;
+          playerY = streetY - Math.sin(back * Math.PI) * 20;
+          alienX = (baseAlienX + 34 + Math.min(72, back * 86)) + offsetX;
+        }
+      } else if (isRocket) {
         if (this._finisherT >= 0.32 && this._finisherT < 0.64) {
           const fly = (this._finisherT - 0.32) / 0.32;
           playerX = TG.Util.lerp(basePlayerX, baseAlienX - 38, fly) + offsetX;
@@ -532,13 +601,16 @@
       if (this.phase === 'player_ko_fall' || this.phase === 'ko') playerPose = 'ko';
       else if (this.phase === 'victory') playerPose = 'victory';
       else if (this.phase === 'stunned') playerPose = 'hurt';
-      else if (finisherOn) playerPose = this._finisherT >= 0.64 ? 'victory' : 'jump';
+      else if (finisherOn) playerPose = this._finisherT >= (isStarGun ? 0.68 : 0.64) ? 'victory' : 'jump';
       else if (this._playerPunchAnim > 0 && !isStretchy) playerPose = this.lastAttackType;
 
       let alienPose = 'idle';
-      if (this.phase === 'victory' || (this.phase === 'alien_ko' && (!finisherOn || this._finisherT >= 0.62))) {
+      const impactMark = isStarGun ? 0.58 : 0.62;
+      if (this.phase === 'victory' || (this.phase === 'alien_ko' && (!finisherOn || this._finisherT >= impactMark))) {
         alienPose = 'ko';
-      } else if (finisherOn && this._finisherT >= 0.22) {
+      } else if (isRocket && this._finisherT >= 0.22) {
+        alienPose = 'hurt';
+      } else if (isStarGun && this._finisherT >= 0.52) {
         alienPose = 'hurt';
       } else if (this.phase === 'stunned' || this.phase === 'player_ko_fall') {
         alienPose = 'punch';
@@ -554,7 +626,46 @@
       const stretchingNow = isStretchy && this._playerPunchAnim > 0;
       const stretchingKick = stretchingNow && this.lastAttackType === 'kick';
       const stretchingPunch = stretchingNow && !stretchingKick;
-      const finisherGrabbing = finisherOn && this._finisherT < 0.64;
+      const finisherGrabbing = isRocket && this._finisherT < 0.64;
+      const starGunArmActive = isStarGun && this._finisherT < 0.72;
+      const starGunWindingUp = isStarGun && this._finisherT < 0.44;
+      if (stretchingKick && !finisherOn) {
+        // Lean back on the standing leg as Luffy / Gear 5 lifts their whole front leg for Gum-Gum Whip!
+        playerTilt = -0.14;
+      }
+
+      // Swirling white Gear 5 wind-vortex behind Gear 5 during Star Gun spin wind-up!
+      if (isStarGun && this._finisherT < 0.54) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 4;
+        for (let ring = 0; ring < 3; ring++) {
+          const ry = playerY - 22 - ring * 26;
+          const rw = 44 + ring * 14 + Math.sin(this.time * 26 + ring) * 8;
+          ctx.beginPath();
+          ctx.ellipse(playerX, ry, rw, 10, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // During Star Gun wind-up, draw the massively stretched-back arm BEHIND Gear 5 so his face stays crisp!
+      if (starGunWindingUp) {
+        const w = this._finisherT / 0.44;
+        const stretchEase = 1 - Math.pow(1 - w, 2);
+        const backShX = playerX - 8;
+        const backShY = playerY - 46;
+        // Stretch WAY back all the way toward the far left side of the street (~360px+ pull-back!)
+        const minLeftX = Math.max(52, offsetX + 52);
+        const maxPullX = Math.max(minLeftX, backShX - 375);
+        const pullJitter = w > 0.7 ? Math.sin(this.time * 55) * 6 : 0;
+        const fistX = TG.Util.lerp(backShX - 45, maxPullX, stretchEase) + pullJitter;
+        const fistY = backShY - 14 - Math.sin(w * Math.PI) * 20;
+        TG.Game.Sprites.drawStarGunPunch(ctx, backShX, backShY, fistX, fistY, {
+          inflate: 0.48 + stretchEase * 0.72,
+          time: this.time
+        });
+      }
 
       ctx.save();
       if (playerTilt !== 0) {
@@ -568,7 +679,7 @@
         time: this.time,
         facing: 1,
         punchHand: this._punchHand,
-        hideFrontArm: stretchingPunch || finisherGrabbing,
+        hideFrontArm: stretchingPunch || finisherGrabbing || starGunArmActive,
         hideFrontLeg: stretchingKick
       });
       ctx.restore();
@@ -579,6 +690,48 @@
         pose: alienPose,
         time: this.time
       });
+
+      // Gear 5 GUM-GUM STAR GUN: explosive forward snap-punch + cartoon impact flash + orbiting stars!
+      if (isStarGun) {
+        if (starGunArmActive && !starGunWindingUp) {
+          const shX = playerX + 22;
+          const shY = playerY - 46;
+          // Whip forward from the far-left stretched-back position straight into the alien's head!
+          const shoot = TG.Util.clamp((this._finisherT - 0.44) / 0.14, 0, 1);
+          const targetHeadY = streetY - (isBoss ? 105 : 68);
+          const launchFromX = Math.max(52, offsetX + 52);
+          const fistX = TG.Util.lerp(launchFromX, alienX - 10, shoot);
+          const fistY = TG.Util.lerp(shY - 16, targetHeadY, shoot);
+          TG.Game.Sprites.drawStarGunPunch(ctx, shX, shY, fistX, fistY, {
+            inflate: 1.2,
+            time: this.time
+          });
+        }
+
+        // Dazzling cartoon Starburst flash right on Star Gun contact!
+        if (this._finisherT >= 0.56 && this._finisherT <= 0.76) {
+          const flashAlpha = 1 - Math.abs(this._finisherT - 0.62) / 0.14;
+          const flashY = streetY - (isBoss ? 105 : 68);
+          ctx.save();
+          ctx.globalAlpha = TG.Util.clamp(flashAlpha, 0, 1);
+          TG.Game.Sprites.drawStarShape(ctx, alienX - 6, flashY, 76, 28, this.time * 14, '#ffffff', '#fde047');
+          TG.Game.Sprites.drawStarShape(ctx, alienX - 6, flashY, 46, 18, -this.time * 10, '#fde047', null);
+          ctx.restore();
+        }
+
+        // Classic Gear 5 Toon Force orbiting cartoon stars spinning around the KO'd alien's head!
+        if (this._finisherT >= 0.60) {
+          const headX = alienX;
+          const headY = streetY - (isBoss ? 86 : 56);
+          const starColors = ['#fde047', '#ffffff', '#38bdf8', '#fde047', '#e9d5ff'];
+          for (let s = 0; s < 5; s++) {
+            const orbitAng = this.time * 7.5 + (s * Math.PI * 2) / 5;
+            const sx = headX + Math.cos(orbitAng) * 52;
+            const sy = headY + Math.sin(orbitAng) * 18;
+            TG.Game.Sprites.drawStarShape(ctx, sx, sy, 11, 5, orbitAng * 1.4, starColors[s], '#1e1b4b');
+          }
+        }
+      }
 
       // Finisher Rocket Grab Arm: shoots out to grab the alien, then pulls Luffy straight in to RAM!
       if (finisherGrabbing) {
@@ -597,8 +750,8 @@
       if (stretchingNow) {
         const halfAnim = stretchingKick ? 0.135 : 0.115;
         const stretchPct = TG.Util.clamp(1 - Math.abs(this._playerPunchAnim - halfAnim) / halfAnim, 0.45, 1);
-        const startX = stretchingKick ? playerX + 18 : playerX + 23;
-        const startY = stretchingKick ? streetY - 14 : streetY - 45;
+        const startX = stretchingKick ? playerX + 20 : playerX + 23;
+        const startY = stretchingKick ? streetY - 23 : streetY - 45;
         const targetX = TG.Util.lerp(startX + 40, alienX - 16, stretchPct);
         const targetY = stretchingKick ? streetY - 44 : streetY - 50;
         // Dynamic sweeping whip arc swings from high to low across the alien!
@@ -616,8 +769,12 @@
       for (let i = 0; i < this._particles.length; i++) {
         const p = this._particles[i];
         ctx.globalAlpha = TG.Util.clamp(p.life / p.maxLife, 0, 1);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(Math.round(p.x + offsetX), Math.round(p.y), Math.round(p.size), Math.round(p.size));
+        if (p.shape === 'star') {
+          TG.Game.Sprites.drawStarShape(ctx, p.x + offsetX, p.y, p.size, p.size * 0.45, p.rot, p.color, '#1e1b4b');
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x + offsetX), Math.round(p.y), Math.round(p.size), Math.round(p.size));
+        }
       }
       ctx.globalAlpha = 1;
 

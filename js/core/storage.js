@@ -241,7 +241,8 @@
         schemaVersion: TG.SCHEMA_VERSION,
         appVersion: TG.VERSION,
         activeProfileId: starter.id,
-        profiles: [starter]
+        profiles: [starter],
+        suggestions: []
       };
     }
 
@@ -271,7 +272,10 @@
           schemaVersion: TG.SCHEMA_VERSION,
           appVersion: TG.VERSION,
           activeProfileId: activeExists ? parsed.activeProfileId : profiles[0].id,
-          profiles
+          profiles,
+          suggestions: Array.isArray(parsed.suggestions)
+            ? parsed.suggestions.filter((s) => s && typeof s.text === 'string').slice(0, 60)
+            : []
         };
         this._persist(normalized);
         return normalized;
@@ -483,6 +487,55 @@
 
       this.save();
       return { entry, newlyUnlocked, newlyUnlockedHeroes };
+    }
+
+    /**
+     * List saved local game suggestions (newest first).
+     * @returns {Array<{id: string, author: string, text: string, createdAt: string}>}
+     */
+    getSuggestions() {
+      if (!Array.isArray(this._data.suggestions)) {
+        this._data.suggestions = [];
+      }
+      return this._data.suggestions.slice();
+    }
+
+    /**
+     * Save a new suggestion from the bottom Suggestion Box.
+     * @param {string} rawText
+     * @returns {{id: string, author: string, text: string, createdAt: string}|null}
+     */
+    addSuggestion(rawText) {
+      const cleaned = String(rawText || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+      if (!cleaned) return null;
+      if (!Array.isArray(this._data.suggestions)) {
+        this._data.suggestions = [];
+      }
+      const entry = {
+        id: TG.Util.uid('sug'),
+        author: this.getActiveProfile().name,
+        text: cleaned,
+        createdAt: new Date().toISOString()
+      };
+      this._data.suggestions.unshift(entry);
+      if (this._data.suggestions.length > 60) {
+        this._data.suggestions.length = 60;
+      }
+      this.save();
+      return entry;
+    }
+
+    /**
+     * Delete a suggestion by ID.
+     * @param {string} id
+     */
+    deleteSuggestion(id) {
+      if (!Array.isArray(this._data.suggestions)) return;
+      const idx = this._data.suggestions.findIndex((s) => s.id === id);
+      if (idx !== -1) {
+        this._data.suggestions.splice(idx, 1);
+        this.save();
+      }
     }
 
     /**
