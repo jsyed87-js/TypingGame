@@ -60,13 +60,62 @@
    * @property {PlayerProfile[]} profiles
    */
 
-  const VALID_CHARACTERS = ['sir_harrington', 'ninja', 'sanan', 'luffy', 'luffy_g5'];
+  const VALID_CHARACTERS = ['sir_harrington', 'ninja', 'sanan', 'luffy', 'luffy_g5', 'black_nika', 'zoro', 'sanji', 'chopper', 'custom'];
   const VALID_MUSIC_BY_GAME = {
     menu: ['M1', 'M2', 'M3'],
     platformer: ['V1', 'V2', 'V3'],
     dungeon: ['P1', 'P2', 'P3'],
-    fighter: ['F1', 'F2', 'F3']
+    fighter: ['F1', 'F2', 'F3'],
+    shooter: ['S1', 'S2', 'S3'],
+    dash: ['D1', 'D2', 'D3']
   };
+  const VALID_HEADGEAR = ['spiky', 'cap', 'crown', 'helmet', 'bandana', 'hood'];
+  const VALID_ACCESSORIES = ['none', 'cape', 'visor', 'scarf', 'backpack'];
+
+  /**
+   * Create default custom hero appearance for a new profile.
+   * @returns {Object}
+   */
+  function createDefaultCustomHero() {
+    return {
+      name: 'Custom Hero',
+      headgear: 'spiky',
+      hairColor: '#1e293b',
+      skinColor: '#f1c27d',
+      eyeColor: '#38bdf8',
+      outfitColor: '#8b5cf6',
+      pantsColor: '#1e3a8a',
+      gloveColor: '#facc15',
+      accessory: 'cape'
+    };
+  }
+
+  /**
+   * Validate and normalize a custom hero appearance object safely.
+   * @param {*} raw
+   * @returns {Object}
+   */
+  function normalizeCustomHero(raw) {
+    const def = createDefaultCustomHero();
+    if (!raw || typeof raw !== 'object') return def;
+    const isHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+    const cleanedName = String(raw.name || '')
+      .replace(/[\r\n\t<>]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 18);
+    return {
+      name: cleanedName || def.name,
+      headgear: VALID_HEADGEAR.includes(raw.headgear) ? raw.headgear : def.headgear,
+      hairColor: isHex(raw.hairColor) ? raw.hairColor : def.hairColor,
+      skinColor: isHex(raw.skinColor) ? raw.skinColor : def.skinColor,
+      eyeColor: isHex(raw.eyeColor) ? raw.eyeColor : def.eyeColor,
+      outfitColor: isHex(raw.outfitColor) ? raw.outfitColor : def.outfitColor,
+      pantsColor: isHex(raw.pantsColor) ? raw.pantsColor : def.pantsColor,
+      gloveColor: isHex(raw.gloveColor) ? raw.gloveColor : def.gloveColor,
+      accessory: VALID_ACCESSORIES.includes(raw.accessory) ? raw.accessory : def.accessory
+    };
+  }
 
   /**
    * Create default settings for a new profile.
@@ -99,18 +148,55 @@
   }
 
   /**
+   * Generate a persistent unique Player ID for online leaderboard deduplication.
+   * Uses crypto.randomUUID() when available, falling back to high-entropy random hex.
+   * @returns {string}
+   */
+  function generatePlayerId() {
+    if (global.crypto && typeof global.crypto.randomUUID === 'function') {
+      return 'plr_' + global.crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    }
+    const rnd = Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
+    return 'plr_' + (Date.now().toString(16) + rnd).slice(0, 16);
+  }
+
+  /**
+   * Sanitize a stored Player ID safely.
+   * @param {*} raw
+   * @returns {string}
+   */
+  function sanitizePlayerId(raw) {
+    if (typeof raw !== 'string') return '';
+    return raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+  }
+
+  /**
+   * Derive a clean 4-character public discriminator tag from a playerId (e.g. '#4F9A').
+   * @param {string} playerId
+   * @returns {string}
+   */
+  function getPlayerTag(playerId) {
+    const clean = sanitizePlayerId(playerId);
+    if (!clean) return '#0000';
+    return '#' + clean.slice(-4).toUpperCase().padStart(4, '0');
+  }
+
+  /**
    * Build a fresh player profile object.
    * @param {string} name
    * @param {string} [id]
+   * @param {string} [playerId]
    * @returns {PlayerProfile}
    */
-  function createProfileObject(name, id) {
+  function createProfileObject(name, id, playerId) {
     return {
       id: id || TG.Util.uid('prof'),
+      playerId: sanitizePlayerId(playerId) || generatePlayerId(),
       name: sanitizeName(name),
       createdAt: new Date().toISOString(),
       selectedCharacter: 'sir_harrington',
-      selectedMusic: { menu: 'M1', platformer: 'V1', dungeon: 'P1', fighter: 'F1' },
+      customHero: createDefaultCustomHero(),
+      selectedMusic: { menu: 'M1', platformer: 'V1', dungeon: 'P1', fighter: 'F1', shooter: 'S1', dash: 'D1' },
       settings: createDefaultSettings(),
       bestByMode: {},
       achievements: [],
@@ -131,15 +217,20 @@
    * @returns {PlayerProfile}
    */
   function normalizeProfile(raw) {
-    const base = createProfileObject(raw && raw.name ? raw.name : 'Player', raw && typeof raw.id === 'string' ? raw.id : undefined);
+    const base = createProfileObject(
+      raw && raw.name ? raw.name : 'Player',
+      raw && typeof raw.id === 'string' ? raw.id : undefined,
+      raw && typeof raw.playerId === 'string' ? raw.playerId : undefined
+    );
     if (!raw || typeof raw !== 'object') return base;
 
     if (typeof raw.createdAt === 'string') base.createdAt = raw.createdAt;
     if (VALID_CHARACTERS.includes(raw.selectedCharacter)) {
       base.selectedCharacter = raw.selectedCharacter;
     }
+    base.customHero = normalizeCustomHero(raw.customHero);
     if (raw.selectedMusic && typeof raw.selectedMusic === 'object') {
-      const games = ['menu', 'platformer', 'dungeon', 'fighter'];
+      const games = ['menu', 'platformer', 'dungeon', 'fighter', 'shooter', 'dash'];
       for (let i = 0; i < games.length; i++) {
         const g = games[i];
         if (VALID_MUSIC_BY_GAME[g].includes(raw.selectedMusic[g])) {
@@ -201,10 +292,13 @@
     { id: 'speed_30', title: 'Swift Fingers', desc: 'Reach 30+ WPM in any run.' },
     { id: 'speed_50', title: 'Turbo Typer', desc: 'Reach 50+ WPM in any run.' },
     { id: 'sharp_95', title: 'Laser Accuracy', desc: 'Finish a run with 95%+ accuracy (3+ words).' },
-    { id: 'volcano_clear', title: 'Volcano Escapee', desc: 'Escape through the Level 20 stone doorway!' },
-    { id: 'pyramid_clear', title: 'Pharaoh Treasure', desc: 'Claim the Level 20 Pyramid Treasure Chest!' },
-    { id: 'fighter_clear', title: 'Street Champion', desc: 'Defeat the Level 20 Giant Alien Boss!' },
-    { id: 'ultra_survivor', title: 'Ultra Instinct', desc: 'Beat Level 5+ on Fighter Ultra mode.' }
+    { id: 'volcano_clear', title: 'Volcano Escapee', desc: 'Escape through the final volcano stone doorway!' },
+    { id: 'pyramid_clear', title: 'Pharaoh Treasure', desc: 'Claim the final Pyramid Treasure Chest!' },
+    { id: 'fighter_clear', title: 'Street Champion', desc: 'Defeat the final Giant Alien Boss!' },
+    { id: 'shooter_clear', title: 'Starfighter Ace', desc: 'Destroy the Level 20 Alien Mothership!' },
+    { id: 'dash_clear', title: 'Neon Cube Master', desc: 'Beat Geometry Dash on Ultra or Godly mode!' },
+    { id: 'dash_godly', title: 'Shadow God Slayer', desc: 'Defeat Black Nika on Geometry Dash Godly mode!' },
+    { id: 'ultra_survivor', title: 'Ultra Instinct', desc: 'Beat Level 5+ on Ultra mode.' }
   ];
 
   class StorageManager {
@@ -386,6 +480,19 @@
     }
 
     /**
+     * Save customized hero appearance on the active profile.
+     * @param {Object} customConfig
+     * @returns {Object} Normalized custom hero saved to profile
+     */
+    setCustomHero(customConfig) {
+      const profile = this.getActiveProfile();
+      profile.customHero = normalizeCustomHero(customConfig);
+      this.save();
+      TG.Core.bus.emit('customHero:changed', profile.customHero);
+      return profile.customHero;
+    }
+
+    /**
      * Save the player's chosen background music track for a specific game.
      * @param {'platformer'|'dungeon'|'fighter'} gameId
      * @param {string} trackId
@@ -441,6 +548,8 @@
 
       const prevClearedGames =
         TG.Game && TG.Game.Characters ? TG.Game.Characters.getClearedGamesCount(profile) : 0;
+      const prevBlackNika =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('black_nika', profile) : false;
 
       const modeKey = entry.gameId + ':' + entry.difficulty;
       const prev = profile.bestByMode[modeKey] || { bestLevel: 0, clears: 0, bestWpm: 0 };
@@ -457,6 +566,11 @@
       }
       if (prevClearedGames < 3 && newClearedGames >= 3) {
         newlyUnlockedHeroes.push('Monkey D. Luffy (Gear 5)');
+      }
+      const nowBlackNika =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('black_nika', profile) : prevBlackNika;
+      if (!prevBlackNika && nowBlackNika) {
+        newlyUnlockedHeroes.push('Black Nika');
       }
 
       profile.lifetime.totalRuns += 1;
@@ -481,7 +595,10 @@
       if (entry.victory && entry.gameId === 'platformer') unlock('volcano_clear');
       if (entry.victory && entry.gameId === 'dungeon') unlock('pyramid_clear');
       if (entry.victory && entry.gameId === 'fighter') unlock('fighter_clear');
-      if (entry.gameId === 'fighter' && entry.difficulty === 'ultra' && entry.levelReached >= 5) {
+      if (entry.victory && entry.gameId === 'shooter') unlock('shooter_clear');
+      if (entry.victory && entry.gameId === 'dash') unlock('dash_clear');
+      if (entry.victory && entry.gameId === 'dash' && entry.difficulty === 'godly') unlock('dash_godly');
+      if ((entry.gameId === 'fighter' || entry.gameId === 'shooter' || entry.gameId === 'dash') && entry.difficulty === 'ultra' && entry.levelReached >= 5) {
         unlock('ultra_survivor');
       }
 

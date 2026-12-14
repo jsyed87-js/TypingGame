@@ -13,7 +13,8 @@
   const TG = global.TypingGame;
   const { assertOneOf } = TG.Core.Contracts;
 
-  const MAX_LEVEL = 20;
+  const EASY_MAX_LEVEL = 20;
+  const HARD_MAX_LEVEL = 5;
   const STEP_HEIGHT = 84;
   const WORLD_W = 1120;
   const WORLD_H = 520;
@@ -44,9 +45,9 @@
       this.onFinish = typeof opts.onFinish === 'function' ? opts.onFinish : null;
       this._rng = opts.rng || Math.random;
 
-      this.maxLevel = MAX_LEVEL;
+      this.maxLevel = this.difficulty === 'hard' ? HARD_MAX_LEVEL : EASY_MAX_LEVEL;
       this.retypeDuration = this.difficulty === 'hard' ? 5.0 : 10.0;
-      this.words = TG.Game.WordBank.generateRunWords(MAX_LEVEL, this.difficulty, this._rng, 'platformer');
+      this.words = TG.Game.WordBank.generateRunWords(this.maxLevel, this.difficulty, this._rng, 'platformer');
       this.metrics = new TG.Game.TypingMetrics();
 
       this.time = 0;
@@ -145,10 +146,10 @@
       this.heroY = this.platforms[0].y;
       this.heroFacing = 1;
 
-      // Lava starts safely below hero; speed scales smoothly across 20 levels
+      // Lava starts safely below hero; speed scales smoothly across Easy (20 levels) or Hard (5 levels)
       this.lavaY = 175;
       const baseSpeed = this.difficulty === 'hard' ? 35 : 21;
-      const levelRamp = (levelNum - 1) * (this.difficulty === 'hard' ? 1.45 : 0.85);
+      const levelRamp = (levelNum - 1) * (this.difficulty === 'hard' ? 4.5 : 0.85);
       this.lavaSpeed = baseSpeed + levelRamp;
 
       this.cameraY = this.heroY - 260;
@@ -230,7 +231,7 @@
 
           if (this.charIndex >= this.word.length) {
             this.metrics.recordWordComplete();
-            if (this.level >= MAX_LEVEL) {
+            if (this.level >= this.maxLevel) {
               // Level 10 complete -> walk through Stone Doorway and escape volcano!
               this.phase = 'escape';
               this._transitionTimer = 1.25;
@@ -402,7 +403,7 @@
           ? (this.word.includes(' ')
               ? 'FINAL BOSS RE-TYPE! Finish the sentence in ' + this.retypeTimer.toFixed(1) + 's!'
               : 'SPEED RE-TYPE! Type "' + this.word.toUpperCase() + '" in ' + this.retypeTimer.toFixed(1) + 's!')
-          : (this.level === MAX_LEVEL ? 'FINAL LEVEL 20! Reach the Stone Doorway!' : 'Climb the volcano rocks before the lava catches you!'),
+          : (this.level === this.maxLevel ? 'FINAL LEVEL ' + this.maxLevel + '! Reach the Stone Doorway!' : 'Climb the volcano rocks before the lava catches you!'),
         bannerUrgent: isRetype,
         timerText: isRetype ? this.retypeTimer.toFixed(1) + 's' : null,
         wpm: this.metrics.getWpm(),
@@ -462,7 +463,7 @@
 
       // Draw Stone Doorway on the Level 10 summit!
       const summit = this.platforms[this.platforms.length - 1];
-      if (this.level === MAX_LEVEL && summit) {
+      if (this.level === this.maxLevel && summit) {
         TG.Game.Sprites.drawStoneDoorway(ctx, summit.x, summit.y, this.time);
       }
 

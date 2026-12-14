@@ -175,6 +175,43 @@
       });
     }
 
+    /**
+     * Gear 5 Gum-Gum Lightning grab: sky-leaping whoosh + crackling electric grab!
+     */
+    playLightningGrab() {
+      this._tone({ type: 'triangle', freq: 260, endFreq: 880, duration: 0.24, gain: 0.16 });
+      this._noise(0.18, 0.28, 3400);
+      this._tone({ type: 'sawtooth', freq: 620, endFreq: 1240, duration: 0.16, delay: 0.1, gain: 0.11 });
+    }
+
+    /**
+     * Gear 5 Gum-Gum Lightning impact: colossal thunderclap boom + high-voltage electric zap!
+     */
+    playThunderStrike() {
+      this._noise(0.36, 0.4, 950);
+      this._tone({ type: 'sawtooth', freq: 210, endFreq: 42, duration: 0.38, gain: 0.28 });
+      this._tone({ type: 'square', freq: 1180, endFreq: 280, duration: 0.14, delay: 0.02, gain: 0.16 });
+      this._tone({ type: 'square', freq: 1420, endFreq: 340, duration: 0.12, delay: 0.1, gain: 0.13 });
+    }
+
+    /**
+     * Black Nika Legendary Sword Throw: metallic blade unsheathe + blazing slash impact!
+     */
+    playSwordThrow() {
+      this._tone({ type: 'triangle', freq: 540, endFreq: 1320, duration: 0.18, gain: 0.16 });
+      this._noise(0.16, 0.28, 3600);
+      this._tone({ type: 'sawtooth', freq: 380, endFreq: 140, duration: 0.2, delay: 0.12, gain: 0.16 });
+    }
+
+    /**
+     * Black Nika Legendary Shield Block: crisp resonant metallic clang + barrier ring!
+     */
+    playShieldBlock() {
+      this._tone({ type: 'triangle', freq: 784, endFreq: 523.25, duration: 0.14, gain: 0.22 });
+      this._tone({ type: 'square', freq: 1046.5, endFreq: 880, duration: 0.12, delay: 0.02, gain: 0.12 });
+      this._noise(0.08, 0.2, 2800);
+    }
+
     playEnemyHit() {
       this._noise(0.11, 0.28, 900);
       this._tone({ type: 'sawtooth', freq: 150, endFreq: 55, duration: 0.15, gain: 0.22 });
@@ -192,6 +229,107 @@
     playAlienDown() {
       this._tone({ type: 'sawtooth', freq: 340, endFreq: 110, duration: 0.26, gain: 0.16 });
       this._tone({ type: 'square', freq: 220, endFreq: 80, duration: 0.28, delay: 0.07, gain: 0.11 });
+    }
+
+    /**
+     * Razor-sharp Three-Sword katana slash SFX for Roronoa Zoro's Oni Giri finisher!
+     */
+    playZoroSlash() {
+      this._noise(0.18, 0.34, 3400);
+      this._tone({ type: 'triangle', freq: 1450, endFreq: 520, duration: 0.14, gain: 0.22 });
+      this._tone({ type: 'sawtooth', freq: 980, endFreq: 280, duration: 0.16, delay: 0.05, gain: 0.18 });
+      this._tone({ type: 'sine', freq: 1850, endFreq: 860, duration: 0.14, delay: 0.10, gain: 0.16 });
+    }
+
+    /**
+     * Spinning flame ignition swoosh for Sanji's Diable Jambe finisher!
+     */
+    playDiableIgnite() {
+      this._noise(0.28, 0.24, 1500);
+      this._tone({ type: 'sawtooth', freq: 210, endFreq: 680, duration: 0.28, gain: 0.18 });
+      this._tone({ type: 'triangle', freq: 340, endFreq: 920, duration: 0.24, delay: 0.06, gain: 0.15 });
+    }
+
+    /**
+     * Blazing fiery kick impact boom for Sanji's Concasse finisher!
+     */
+    playDiableImpact() {
+      this._noise(0.32, 0.38, 1200);
+      this._tone({ type: 'sawtooth', freq: 240, endFreq: 52, duration: 0.34, gain: 0.28 });
+      this._tone({ type: 'square', freq: 420, endFreq: 90, duration: 0.22, delay: 0.04, gain: 0.18 });
+    }
+
+    /**
+     * Crisp arcade twin-plasma laser zap for Space Starfighter!
+     */
+    playLaser(pitchStep) {
+      const boost = Math.pow(1.03, TG.Util.clamp(pitchStep || 0, 0, 12));
+      this._tone({ type: 'sawtooth', freq: 920 * boost, endFreq: 260, duration: 0.085, gain: 0.15 });
+      this._tone({ type: 'square', freq: 620 * boost, endFreq: 180, duration: 0.07, delay: 0.015, gain: 0.09 });
+    }
+
+    /**
+     * Punchy 16-bit alien starship explosion!
+     */
+    playShipExplosion(isBoss) {
+      this._noise(isBoss ? 0.42 : 0.22, isBoss ? 0.36 : 0.28, isBoss ? 850 : 1250);
+      this._tone({ type: 'sawtooth', freq: isBoss ? 220 : 280, endFreq: 48, duration: isBoss ? 0.42 : 0.24, gain: 0.24 });
+      this._tone({ type: 'triangle', freq: 150, endFreq: 42, duration: 0.28, delay: 0.08, gain: 0.2 });
+    }
+
+    /**
+     * Starfighter shield damage impact sound.
+     */
+    playShieldHit() {
+      this._noise(0.14, 0.28, 1600);
+      this._tone({ type: 'sawtooth', freq: 310, endFreq: 115, duration: 0.18, gain: 0.22 });
+      this._tone({ type: 'square', freq: 190, endFreq: 95, duration: 0.16, delay: 0.06, gain: 0.14 });
+    }
+
+    /**
+     * Dramatic retro Space Starfighter KO alarm + power-down explosion!
+     */
+    playSpaceKO() {
+      this._noise(0.35, 0.34, 950);
+      this._tone({ type: 'sawtooth', freq: 440, endFreq: 110, duration: 0.35, gain: 0.22 });
+      this._tone({ type: 'square', freq: 311, endFreq: 75, duration: 0.4, delay: 0.18, gain: 0.18 });
+    }
+
+    /**
+     * Swirling neon portal warp chime when hero transforms into a Geometry Dash Cube!
+     */
+    playPortalWarp() {
+      this._tone({ type: 'sine', freq: 320, endFreq: 960, duration: 0.24, gain: 0.16 });
+      this._tone({ type: 'triangle', freq: 480, endFreq: 1280, duration: 0.22, delay: 0.06, gain: 0.14 });
+    }
+
+    /**
+     * Snappy neon cube jump pop for Typing Geometry Dash!
+     */
+    playDashJump(pitchStep) {
+      const boost = Math.pow(1.03, TG.Util.clamp(pitchStep || 0, 0, 12));
+      this._tone({ type: 'square', freq: 340 * boost, endFreq: 720 * boost, duration: 0.095, gain: 0.14 });
+    }
+
+    /**
+     * Iconic punchy Geometry Dash cube shatter crash SFX!
+     */
+    playCubeShatter() {
+      this._noise(0.24, 0.36, 1800);
+      this._tone({ type: 'sawtooth', freq: 240, endFreq: 62, duration: 0.26, gain: 0.24 });
+      this._tone({ type: 'square', freq: 165, endFreq: 48, duration: 0.24, delay: 0.06, gain: 0.16 });
+    }
+
+    /**
+     * Menacing bass rumble + sinister retro laugh synth when Black Nika freezes Godly mode!
+     */
+    playBlackNikaLaugh() {
+      this._noise(0.32, 0.26, 600);
+      this._tone({ type: 'sawtooth', freq: 110, endFreq: 55, duration: 0.45, gain: 0.26 });
+      const laugh = [260, 220, 250, 190, 230, 150];
+      laugh.forEach((f, idx) => {
+        this._tone({ type: 'sawtooth', freq: f, endFreq: f * 0.82, duration: 0.12, delay: 0.18 + idx * 0.14, gain: 0.16 });
+      });
     }
 
     /**

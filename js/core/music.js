@@ -180,6 +180,86 @@
           drums: [1,1,3,1, 2,0,1,1, 1,1,3,1, 2,2,1,2, 1,1,3,1, 2,0,1,1, 1,2,1,2, 2,2,2,2]
         }
       ]
+    },
+    {
+      gameId: 'shooter',
+      gameTitle: 'Space Starfighter',
+      themeClass: 'theme-shooter',
+      tracks: [
+        {
+          id: 'S1',
+          name: 'Starlight Squadron',
+          vibe: 'Heroic 16-bit space-shooter laser anthem!',
+          bpm: 154,
+          leadWave: 'square',
+          bassWave: 'sawtooth',
+          lead: [69,0,72,76, 81,0,79,76, 74,0,76,79, 76,0,72,0, 69,72,76,81, 84,0,81,79, 76,79,81,76, 81,0,0,0],
+          bass: [45,45,57,45, 45,45,57,45, 43,43,55,43, 40,40,52,40, 41,41,53,41, 43,43,55,43, 45,45,48,48, 45,45,57,45],
+          drums: [1,0,3,1, 2,0,3,0, 1,0,3,1, 2,0,3,2, 1,0,3,1, 2,0,3,0, 1,1,2,0, 2,2,3,0]
+        },
+        {
+          id: 'S2',
+          name: 'Hyperdrive Laser',
+          vibe: 'Turbo synth-arpeggio warp speed dogfight!',
+          bpm: 164,
+          leadWave: 'sawtooth',
+          bassWave: 'square',
+          lead: [72,76,79,84, 79,76,72,76, 74,77,81,86, 81,77,74,77, 71,74,79,83, 79,74,71,74, 72,76,79,84, 88,0,84,0],
+          bass: [48,48,36,48, 48,48,36,48, 50,50,38,50, 50,50,38,50, 47,47,35,47, 47,47,35,47, 48,48,43,43, 48,36,48,36],
+          drums: [1,3,1,3, 2,3,1,3, 1,3,1,3, 2,3,2,3, 1,3,1,3, 2,3,1,3, 1,1,2,1, 2,2,2,3]
+        },
+        {
+          id: 'S3',
+          name: 'Mothership Showdown',
+          vibe: 'Dramatic cosmic boss battle against the Alien Mothership!',
+          bpm: 160,
+          leadWave: 'sawtooth',
+          bassWave: 'sawtooth',
+          lead: [64,0,67,69, 70,0,69,67, 64,0,67,71, 76,0,75,0, 76,0,79,76, 74,71,69,67, 69,71,74,76, 76,0,0,0],
+          bass: [40,40,40,43, 46,46,45,43, 40,40,43,47, 40,40,39,39, 40,40,43,43, 47,47,45,43, 45,45,47,47, 40,40,52,40],
+          drums: [1,1,3,1, 2,0,3,1, 1,1,3,1, 2,2,1,2, 1,1,3,1, 2,0,3,1, 1,2,1,2, 2,2,2,2]
+        }
+      ]
+    },
+    {
+      gameId: 'dash',
+      gameTitle: 'Geometry Dash',
+      themeClass: 'theme-dash',
+      tracks: [
+        {
+          id: 'D1',
+          name: 'Stereo Neon',
+          vibe: 'Bouncy electric 16-bit cube-jumping rhythm anthem!',
+          bpm: 162,
+          leadWave: 'square',
+          bassWave: 'sawtooth',
+          lead: [72,0,76,0, 79,76,72,79, 74,0,77,0, 81,77,74,81, 76,0,79,0, 84,79,76,84, 79,81,83,84, 84,0,79,0],
+          bass: [48,36,48,36, 48,36,48,36, 50,38,50,38, 50,38,50,38, 52,40,52,40, 52,40,52,40, 43,55,43,55, 48,36,48,36],
+          drums: [1,3,1,3, 2,3,1,3, 1,3,1,3, 2,3,1,3, 1,3,1,3, 2,3,1,3, 1,1,2,1, 2,2,3,3]
+        },
+        {
+          id: 'D2',
+          name: 'Polygon Rush',
+          vibe: 'Fast-paced neon synth-drop dash through glowing portals!',
+          bpm: 170,
+          leadWave: 'sawtooth',
+          bassWave: 'square',
+          lead: [69,72,76,72, 81,76,72,76, 67,71,74,71, 79,74,71,74, 65,69,72,69, 77,72,69,72, 64,68,71,76, 81,0,76,0],
+          bass: [45,45,33,45, 45,45,33,45, 43,43,31,43, 43,43,31,43, 41,41,29,41, 41,41,29,41, 40,40,44,44, 45,33,45,33],
+          drums: [1,3,2,3, 1,3,2,3, 1,3,2,3, 1,3,2,2, 1,3,2,3, 1,3,2,3, 1,1,2,1, 2,2,2,3]
+        },
+        {
+          id: 'D3',
+          name: 'Demon Portal',
+          vibe: 'Intense rapid-fire electro bass for Ultra 1-hit mode!',
+          bpm: 176,
+          leadWave: 'sawtooth',
+          bassWave: 'sawtooth',
+          lead: [64,67,71,76, 75,71,67,71, 64,67,72,76, 79,76,72,76, 64,69,72,76, 81,79,76,74, 71,74,76,79, 83,0,76,0],
+          bass: [40,40,52,40, 39,39,51,39, 40,40,52,40, 43,43,55,43, 45,45,57,45, 41,41,53,41, 47,47,59,47, 40,52,40,52],
+          drums: [1,1,3,1, 2,3,1,3, 1,1,3,1, 2,2,1,3, 1,1,3,1, 2,3,1,3, 1,2,1,2, 2,2,2,2]
+        }
+      ]
     }
   ];
 
@@ -187,7 +267,9 @@
     menu: 'M1',
     platformer: 'V1',
     dungeon: 'P1',
-    fighter: 'F1'
+    fighter: 'F1',
+    shooter: 'S1',
+    dash: 'D1'
   };
 
   /** @type {Object<string, Object>} */

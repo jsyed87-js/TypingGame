@@ -20,6 +20,7 @@
       this._outfitEl = els.outfitEl;
       this._badgeEl = els.badgeEl;
       this._selectBtn = els.selectBtn;
+      this._buildBtn = els.buildBtn || null;
 
       const roster = TG.Game.Characters.ROSTER;
       const savedId = TG.Core.storage.getActiveProfile().selectedCharacter;
@@ -107,24 +108,48 @@
     }
 
     getCurrentCharacter() {
-      return TG.Game.Characters.ROSTER[this._index];
+      const raw = TG.Game.Characters.ROSTER[this._index];
+      return TG.Game.Characters.getById(raw.id);
+    }
+
+    /**
+     * Focus a specific hero ID on the turntable and refresh labels (e.g., after building Custom Hero).
+     * @param {string} [charId]
+     */
+    focusCharacter(charId) {
+      if (charId) {
+        this._index = TG.Game.Characters.getIndex(charId);
+        const step = (Math.PI * 2) / TG.Game.Characters.ROSTER.length;
+        this._targetAngle = this._index * step;
+        this._visualAngle = this._targetAngle;
+      }
+      this._updateLabels();
     }
 
     _updateLabels() {
-      const char = TG.Game.Characters.ROSTER[this._index];
+      const rawChar = TG.Game.Characters.ROSTER[this._index];
       const prof = TG.Core.storage.getActiveProfile();
+      const char = TG.Game.Characters.getById(rawChar.id, prof);
       const unlocked = TG.Game.Characters.isUnlocked(char.id, prof);
       const isEquipped = unlocked && char.id === prof.selectedCharacter;
 
+      if (this._buildBtn) {
+        this._buildBtn.textContent = char.id === 'custom' ? 'Customize ' + char.name : 'Build / Edit Custom Hero';
+        this._buildBtn.classList.toggle('btn-primary', char.id === 'custom');
+      }
+
       if (!unlocked) {
         const cleared = TG.Game.Characters.getClearedGamesCount(prof);
+        const isGodlySecret = char.unlockRule === 'clear_dash_godly';
         const need = char.unlockRule === 'clear_all_3_games' ? 3 : 1;
         this._nameEl.textContent = '???';
-        this._roleEl.textContent = char.unlockRule === 'clear_all_3_games' ? 'LOCKED SECRET HERO' : 'LOCKED HERO';
+        this._roleEl.textContent = isGodlySecret
+          ? 'GODLY SECRET BOSS HERO'
+          : (char.unlockRule === 'clear_all_3_games' ? 'LOCKED SECRET HERO' : 'LOCKED HERO');
         this._outfitEl.textContent = TG.Game.Characters.getUnlockHint(char.id, prof);
-        this._badgeEl.textContent = 'LOCKED (' + Math.min(need, cleared) + '/' + need + ')';
+        this._badgeEl.textContent = isGodlySecret ? 'BEAT GODLY TO UNLOCK' : 'LOCKED (' + Math.min(need, cleared) + '/' + need + ')';
         this._badgeEl.className = 'carousel-badge is-locked';
-        this._selectBtn.textContent = 'Locked — Complete More Games!';
+        this._selectBtn.textContent = isGodlySecret ? 'Locked — Beat Geometry Dash Godly!' : 'Locked — Complete More Games!';
         this._selectBtn.disabled = true;
         return;
       }
@@ -179,7 +204,7 @@
       const roster = TG.Game.Characters.ROSTER;
       const count = roster.length;
       const step = (Math.PI * 2) / count;
-      const current = roster[this._index];
+      const current = TG.Game.Characters.getById(roster[this._index].id);
 
       // Background spotlight gradient
       const bg = ctx.createRadialGradient(cx, h * 0.42, 20, cx, h * 0.5, w * 0.6);

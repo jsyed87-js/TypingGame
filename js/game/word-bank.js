@@ -60,7 +60,57 @@
   };
 
   /**
-   * Themed long sentences for Final Level (Level 20) in Hard / Ultra mode!
+   * Themed progressive Hard-mode sentences for Levels 1-4 of Games 1-3
+   * (Level 5 uses the longer boss sentences from FINAL_SENTENCES!).
+   * Lowercase letters and single spaces so US QWERTY typing stays crisp and fair.
+   */
+  const HARD_SENTENCES = {
+    platformer: {
+      early: [
+        'jump fast above the hot lava',
+        'climb the glowing basalt rocks',
+        'dodge the sparks and leap high',
+        'run up the steep volcano trail'
+      ],
+      mid: [
+        'leap across the fiery stone slabs before lava rises',
+        'sprint higher up the smoking crater wall right now',
+        'race past the bright magma embers to stay ahead',
+        'hop cleanly across every glowing rock ledge fast'
+      ]
+    },
+    dungeon: {
+      early: [
+        'dodge the swinging temple axe',
+        'leap over the sharp floor spikes',
+        'run past the dark pit trap now',
+        'sprint out of the golden sand'
+      ],
+      mid: [
+        'outrun the big rolling boulder down the hall',
+        'dash past ancient hieroglyphs and hidden traps',
+        'escape the torchlit chamber without getting hit',
+        'race deeper into the secret pharaoh pyramid now'
+      ]
+    },
+    fighter: {
+      early: [
+        'land a fast punch on the alien',
+        'block the blow and strike back',
+        'dodge the cosmic jab right now',
+        'combo fast on the city street'
+      ],
+      mid: [
+        'knock the alien challenger down the neon street',
+        'unleash a blazing uppercut under the streetlamps',
+        'keep your typing rhythm fast to win this round',
+        'counter every alien strike with a super finisher'
+      ]
+    }
+  };
+
+  /**
+   * Themed long sentences for Final Level in Hard / Ultra mode!
    * Lowercase letters and single spaces so US QWERTY typing stays crisp and fair.
    */
   const FINAL_SENTENCES = {
@@ -78,6 +128,26 @@
       'strike fast on the midnight street to knock out the giant alien boss now',
       'counter every cosmic punch and defeat the mighty alien leader on the street',
       'unleash your fastest typing combo to beat the giant alien champion tonight'
+    ],
+    shooter: [
+      'fire twin plasma lasers across the galaxy to destroy the giant alien mothership',
+      'lock onto the cosmic cruiser and blast through the alien fleet at hyperdrive speed',
+      'defend the starfield with rapid laser fire and shatter the mothership reactor core'
+    ],
+    dash_easy: [
+      'jump over the bright spikes to reach the portal',
+      'flip your neon cube and win the easy dash track',
+      'leap across each glowing block to beat the level'
+    ],
+    dash: [
+      'jump over every glowing neon spike and race fast to the finish portal',
+      'flip across the laser blocks and beat the ultimate neon cube track now',
+      'dash past each spinning sawblade to conquer the ultra geometry gauntlet'
+    ],
+    dash_godly: [
+      'luffy enters the neon portal to battle shadow god black nika across twisted ground jump past each crimson spike and spinning saw to reach the victory portal',
+      'straw hat luffy dashes into the neon grid while black nika warps the crimson track leap over sharp lightning spikes and land on bright blocks to win the crown',
+      'brave luffy runs through the glowing portal to face black nika in shadow chaos time each crisp jump over flashing blades and dark blocks to claim godly victory'
     ]
   };
 
@@ -121,6 +191,14 @@
     };
     const used = new Set();
 
+    // Pre-shuffle per-game Hard sentence pools for Games 1-3 (all 5 levels use sentences on Hard!)
+    const hardGamePools = HARD_SENTENCES[gameId]
+      ? {
+          early: shuffle(HARD_SENTENCES[gameId].early, rand),
+          mid: shuffle(HARD_SENTENCES[gameId].mid, rand)
+        }
+      : null;
+
     const pickFrom = (order) => {
       for (let p = 0; p < order.length; p++) {
         const list = pools[order[p]];
@@ -136,12 +214,31 @@
 
     const words = [];
     for (let lvl = 1; lvl <= levelCount; lvl++) {
-      // Final level in Hard (and Ultra) mode is a themed long sentence!
-      if (lvl === levelCount && (difficulty === 'hard' || difficulty === 'ultra')) {
+      // Geometry Dash has 1 epic continuous level per mode (Easy, Ultra & Godly)!
+      if (gameId === 'dash') {
+        const key = difficulty === 'godly' ? 'dash_godly' : (difficulty === 'easy' ? 'dash_easy' : 'dash');
+        const sentences = FINAL_SENTENCES[key];
+        const pick = sentences[Math.floor(rand() * sentences.length)];
+        words.push(pick);
+        continue;
+      }
+
+      // Final level in Hard (and Ultra / Godly) mode is a themed long boss sentence!
+      if (lvl === levelCount && (difficulty === 'hard' || difficulty === 'ultra' || difficulty === 'godly')) {
         const sentences = FINAL_SENTENCES[gameId] || FINAL_SENTENCES.platformer;
         const pick = sentences[Math.floor(rand() * sentences.length)];
         words.push(pick);
         continue;
+      }
+
+      // First three games (Volcano, Pyramid, Street Fighter) use themed sentences on EVERY level in Hard mode!
+      if (difficulty === 'hard' && hardGamePools) {
+        const tierList = lvl <= Math.ceil((levelCount - 1) / 2) ? hardGamePools.early : hardGamePools.mid;
+        const nextSentence = tierList.shift() || hardGamePools.mid.shift() || hardGamePools.early.shift();
+        if (nextSentence) {
+          words.push(nextSentence);
+          continue;
+        }
       }
 
       const progress = lvl / levelCount; // 0.05 .. 1.0
@@ -183,6 +280,7 @@
 
   TG.Game.WordBank = {
     TIERS,
+    HARD_SENTENCES,
     FINAL_SENTENCES,
     generateRunWords
   };

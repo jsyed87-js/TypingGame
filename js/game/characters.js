@@ -63,10 +63,151 @@
       accentColor: '#e9d5ff',
       secondaryColor: '#facc15',
       unlockRule: 'clear_all_3_games'
+    },
+    {
+      id: 'black_nika',
+      name: 'Black Nika',
+      role: 'Shadow Sun God',
+      outfit: 'Black Fur, White Hair Over Eyes, Sharp Fangs, X-Scar, Cloud Scarf & Shadow Tail!',
+      accentColor: '#dc2626',
+      secondaryColor: '#f8fafc',
+      unlockRule: 'clear_dash_godly'
+    },
+    {
+      id: 'zoro',
+      name: 'Roronoa Zoro',
+      role: 'Three-Sword Swordsman',
+      outfit: 'Moss-Green Hair, Green Samurai Coat, Haramaki Sash & Three Katanas!',
+      accentColor: '#16a34a',
+      secondaryColor: '#facc15',
+      unlockRule: 'starter'
+    },
+    {
+      id: 'sanji',
+      name: 'Sanji',
+      role: 'Black Leg Chef',
+      outfit: 'Blonde Swept Hair, Black Double-Breasted Suit & Fiery Diable Jambe Kick!',
+      accentColor: '#f59e0b',
+      secondaryColor: '#f97316',
+      unlockRule: 'starter'
+    },
+    {
+      id: 'chopper',
+      name: 'Tony Tony Chopper',
+      role: 'Straw Hat Doctor',
+      outfit: 'Iconic Pink Cross Hat, Reindeer Antlers, Blue Nose & Cheerful Pirate Shorts!',
+      accentColor: '#ec4899',
+      secondaryColor: '#38bdf8',
+      unlockRule: 'starter'
+    },
+    {
+      id: 'custom',
+      name: 'Custom Hero',
+      role: 'Your Custom Creation',
+      outfit: 'Build your own 16-bit arcade hero!',
+      accentColor: '#8b5cf6',
+      secondaryColor: '#facc15',
+      unlockRule: 'starter',
+      isCustom: true
     }
   ];
 
-  const ALL_GAME_IDS = ['platformer', 'dungeon', 'fighter'];
+  /**
+   * Curated simple & fun Character Builder options (clean swatches + iconic pixel gear).
+   */
+  const CUSTOM_OPTIONS = {
+    headgear: [
+      { id: 'spiky', label: 'Spiky Hair' },
+      { id: 'cap', label: 'Arcade Cap' },
+      { id: 'crown', label: 'Royal Crown' },
+      { id: 'helmet', label: 'Knight Helm' },
+      { id: 'bandana', label: 'Ninja Band' },
+      { id: 'hood', label: 'Shadow Hood' }
+    ],
+    accessories: [
+      { id: 'none', label: 'None' },
+      { id: 'cape', label: 'Hero Cape' },
+      { id: 'visor', label: 'Laser Visor' },
+      { id: 'scarf', label: 'Cloud Scarf' },
+      { id: 'backpack', label: 'Backpack' }
+    ],
+    hairColors: ['#1e293b', '#facc15', '#ef4444', '#38bdf8', '#22c55e', '#a855f7', '#f8fafc', '#92400e'],
+    skinColors: ['#fde2c4', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#4ade80'],
+    eyeColors: ['#0f172a', '#38bdf8', '#22c55e', '#e11d48', '#facc15', '#a855f7', '#ffffff'],
+    outfitColors: ['#8b5cf6', '#ef4444', '#00bbf9', '#22c55e', '#f97316', '#ec4899', '#1e293b', '#f8fafc'],
+    pantsColors: ['#1e3a8a', '#0f172a', '#334155', '#7c2d12', '#166534', '#581c87', '#991b1b', '#e2e8f0'],
+    gloveColors: ['#facc15', '#2ec4b6', '#ef4444', '#38bdf8', '#a855f7', '#4ade80', '#f97316', '#ffffff']
+  };
+
+  const DEFAULT_CUSTOM_HERO = {
+    name: 'Custom Hero',
+    headgear: 'spiky',
+    hairColor: '#1e293b',
+    skinColor: '#f1c27d',
+    eyeColor: '#38bdf8',
+    outfitColor: '#8b5cf6',
+    pantsColor: '#1e3a8a',
+    gloveColor: '#facc15',
+    accessory: 'cape'
+  };
+
+  /**
+   * Build a friendly short description for a custom hero's outfit.
+   * @param {Object} cfg
+   * @returns {string}
+   */
+  function buildCustomOutfitSummary(cfg) {
+    const c = normalizeCustomHero(cfg);
+    const headDef = CUSTOM_OPTIONS.headgear.find((h) => h.id === c.headgear);
+    const accDef = CUSTOM_OPTIONS.accessories.find((a) => a.id === c.accessory);
+    const parts = [headDef ? headDef.label : 'Spiky Hair'];
+    if (accDef && accDef.id !== 'none') {
+      parts.push(accDef.label);
+    }
+    parts.push('Custom Arcade Gear');
+    return parts.join(', ');
+  }
+
+  /**
+   * Normalize and sanitize a custom hero object cleanly.
+   * @param {*} raw
+   * @returns {Object}
+   */
+  function normalizeCustomHero(raw) {
+    const def = DEFAULT_CUSTOM_HERO;
+    if (!raw || typeof raw !== 'object') return Object.assign({}, def);
+    const isHex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+    const validHead = CUSTOM_OPTIONS.headgear.some((h) => h.id === raw.headgear);
+    const validAcc = CUSTOM_OPTIONS.accessories.some((a) => a.id === raw.accessory);
+    const cleanedName = String(raw.name || '')
+      .replace(/[\r\n\t<>]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 18);
+    return {
+      name: cleanedName || def.name,
+      headgear: validHead ? raw.headgear : def.headgear,
+      hairColor: isHex(raw.hairColor) ? raw.hairColor : def.hairColor,
+      skinColor: isHex(raw.skinColor) ? raw.skinColor : def.skinColor,
+      eyeColor: isHex(raw.eyeColor) ? raw.eyeColor : def.eyeColor,
+      outfitColor: isHex(raw.outfitColor) ? raw.outfitColor : def.outfitColor,
+      pantsColor: isHex(raw.pantsColor) ? raw.pantsColor : def.pantsColor,
+      gloveColor: isHex(raw.gloveColor) ? raw.gloveColor : def.gloveColor,
+      accessory: validAcc ? raw.accessory : def.accessory
+    };
+  }
+
+  /**
+   * Read the active profile's custom hero config (or default fallback).
+   * @param {Object|null} [profile]
+   * @returns {Object}
+   */
+  function getCustomHeroConfig(profile) {
+    const prof = profile || (TG.Core && TG.Core.storage ? TG.Core.storage.getActiveProfile() : null);
+    return normalizeCustomHero(prof && prof.customHero ? prof.customHero : null);
+  }
+
+  const ALL_GAME_IDS = ['platformer', 'dungeon', 'fighter', 'shooter', 'dash'];
 
   /**
    * Count how many distinct games (0..3) the profile has beaten all 20 levels of.
@@ -102,6 +243,9 @@
     const clearedCount = getClearedGamesCount(profile);
     if (def.unlockRule === 'clear_1_game') return clearedCount >= 1;
     if (def.unlockRule === 'clear_all_3_games') return clearedCount >= 3;
+    if (def.unlockRule === 'clear_dash_godly') {
+      return Boolean(profile && profile.bestByMode && profile.bestByMode['dash:godly'] && profile.bestByMode['dash:godly'].clears > 0);
+    }
     return true;
   }
 
@@ -116,27 +260,47 @@
     const cleared = getClearedGamesCount(profile);
     if (!def || def.unlockRule === 'starter') return 'Unlocked';
     if (def.unlockRule === 'clear_1_game') {
-      return 'Beat all 20 levels of ANY 1 game to unlock! (' + Math.min(1, cleared) + '/1)';
+      return 'Beat all levels of ANY 1 game to unlock! (' + Math.min(1, cleared) + '/1)';
     }
     if (def.unlockRule === 'clear_all_3_games') {
-      return 'Beat all 20 levels of ALL 3 games to unlock! (' + cleared + '/3 Games Cleared)';
+      return 'Beat all levels of 3 games to unlock! (' + cleared + '/3 Games Cleared)';
+    }
+    if (def.unlockRule === 'clear_dash_godly') {
+      return 'Beat Geometry Dash on GODLY mode (with Luffy) to unlock!';
     }
     return 'Unlocked';
   }
 
   TG.Game.Characters = {
     ROSTER,
+    CUSTOM_OPTIONS,
+    DEFAULT_CUSTOM_HERO,
+    normalizeCustomHero,
+    buildCustomOutfitSummary,
+    getCustomHeroConfig,
     getClearedGamesCount,
     isUnlocked,
     getUnlockHint,
 
     /**
      * Find character definition by ID (falls back to Sir Harrington).
+     * Automatically resolves custom hero name/outfit/colors for 'custom'.
      * @param {string} id
+     * @param {Object|null} [profile]
      * @returns {CharacterDef}
      */
-    getById(id) {
-      return ROSTER.find((c) => c.id === id) || ROSTER[0];
+    getById(id, profile) {
+      const found = ROSTER.find((c) => c.id === id) || ROSTER[0];
+      if (found.id === 'custom') {
+        const cfg = getCustomHeroConfig(profile);
+        return Object.assign({}, found, {
+          name: cfg.name,
+          outfit: buildCustomOutfitSummary(cfg),
+          accentColor: cfg.outfitColor,
+          secondaryColor: cfg.gloveColor
+        });
+      }
+      return found;
     },
 
     /**
@@ -150,12 +314,12 @@
     },
 
     /**
-     * Returns true for rubber-powered heroes (Monkey D. Luffy & Gear 5 Luffy).
+     * Returns true for rubber-powered heroes (Luffy, Gear 5 Luffy & Black Nika).
      * @param {string} id
      * @returns {boolean}
      */
     isStretchy(id) {
-      return id === 'luffy' || id === 'luffy_g5';
+      return id === 'luffy' || id === 'luffy_g5' || id === 'black_nika';
     }
   };
 })(window);

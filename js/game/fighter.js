@@ -18,7 +18,8 @@
   const TG = global.TypingGame;
   const { assertOneOf } = TG.Core.Contracts;
 
-  const MAX_LEVEL = 20;
+  const STANDARD_MAX_LEVEL = 20;
+  const HARD_MAX_LEVEL = 5;
   const MAX_HP = 100;
   const GAP_LIMIT_SEC = 1.0;
   const BRIEF_STUN_SEC = 0.25;
@@ -44,12 +45,12 @@
       this.onFinish = typeof opts.onFinish === 'function' ? opts.onFinish : null;
       this._rng = opts.rng || Math.random;
 
-      this.maxLevel = MAX_LEVEL;
+      this.maxLevel = this.difficulty === 'hard' ? HARD_MAX_LEVEL : STANDARD_MAX_LEVEL;
       this.maxHp = MAX_HP;
       this.hp = MAX_HP;
       this.damagePerHit = this.difficulty === 'ultra' ? MAX_HP : (this.difficulty === 'hard' ? 10 : 5);
 
-      this.words = TG.Game.WordBank.generateRunWords(MAX_LEVEL, this.difficulty, this._rng, 'fighter');
+      this.words = TG.Game.WordBank.generateRunWords(this.maxLevel, this.difficulty, this._rng, 'fighter');
       this.metrics = new TG.Game.TypingMetrics();
 
       this.time = 0;
@@ -84,6 +85,11 @@
       this._finisherType = null;
       this._finisherT = 0;
       this._finisherRamHit = false;
+      this._g5FinisherCycle = 0;
+      this._nikaFinisherCycle = 0;
+      this._shieldBlockTimer = 0;
+      this._shieldCooldown = 0;
+      this._shieldBlockFlash = 0;
       this._alienHurtAnim = 0;
       this._shakeTimer = 0;
       this._transitionTimer = 0;
@@ -114,6 +120,9 @@
       this._finisherType = null;
       this._finisherT = 0;
       this._finisherRamHit = false;
+      this._shieldBlockTimer = 0;
+      this._shieldCooldown = 0;
+      this._shieldBlockFlash = 0;
 
       if (applyBetweenLevelHeal) {
         if (this.difficulty === 'easy') {
@@ -173,6 +182,22 @@
     _triggerAlienPunch() {
       const isStretchy = TG.Game.Characters.isStretchy(this.characterId);
       const hitX = isStretchy ? 275 : 445;
+
+      // BLACK NIKA SPECIAL ABILITY: Legendary Shield blocks incoming attacks with ZERO damage & instant counter opening!
+      if (this.characterId === 'black_nika' && this._shieldBlockTimer > TIMER_EPS) {
+        this._shieldBlockFlash = 0.38;
+        this._shakeTimer = 0.16;
+        this._spawnBurst(hitX + 36, 315, '#fde047', 18);
+        this._spawnBurst(hitX + 36, 315, '#ef4444', 10);
+        this._spawnFloatText('SHIELD BLOCKED!', hitX + 20, 248, '#fde047');
+        TG.Core.audio.playShieldBlock();
+        this.phase = 'opening';
+        this.stunTimer = 0;
+        this.openingTimer = OPENING_SEC;
+        this.playerGapTimer = 0;
+        return;
+      }
+
       this._shakeTimer = 0.24;
       this._spawnBurst(hitX, 315, '#ef4444', 14);
 
@@ -220,8 +245,21 @@
         return { hit: false, ignored: true };
       }
 
-      this.combatStarted = true;
       const expected = this.word[this.charIndex];
+
+      // BLACK NIKA SPECIAL ABILITY: Press SPACE (when next char is not a space) to raise Legendary Shield & block!
+      if (this.characterId === 'black_nika' && lower === ' ' && expected !== ' ') {
+        if (this._shieldCooldown <= TIMER_EPS && this._shieldBlockTimer <= TIMER_EPS) {
+          this._shieldBlockTimer = 0.75;
+          this._shieldCooldown = 1.5;
+          TG.Core.audio.playShieldBlock();
+          this._spawnFloatText('LEGENDARY SHIELD!', 285, 252, '#fde047');
+          return { hit: false, shielded: true };
+        }
+        return { hit: false, ignored: true };
+      }
+
+      this.combatStarted = true;
 
       if (lower === expected) {
         this.metrics.recordCorrect();
@@ -236,8 +274,9 @@
         this.playerGapTimer = 0;
         this.openingTimer = 0;
         this._attackCount += 1;
-        // Fun arcade combo rhythm: punch, WHIP KICK, punch, WHIP KICK... (seen right away even on short words!)
-        const useKick = !isFinalLetter && (this._attackCount % 2 === 0);
+        // Fun arcade combo rhythm: punch, WHIP KICK, punch, WHIP KICK...
+        // Zoro fights strictly with Three-Sword Style katana slashes (never kicks!).
+        const useKick = !isFinalLetter && this.characterId !== 'zoro' && (this._attackCount % 2 === 0);
         this.lastAttackType = useKick ? 'kick' : 'punch';
         this._playerPunchAnim = isStretchy ? (useKick ? 0.27 : 0.23) : 0.17;
         this._punchHand = 1 - this._punchHand;
@@ -249,38 +288,79 @@
         if (isFinalLetter) {
           this.metrics.recordWordComplete();
           this.phase = 'alien_ko';
-          if (isStretchy) {
+          if (isStretchy || this.characterId === 'zoro' || this.characterId === 'sanji') {
             this._finisherActive = true;
             this._finisherT = 0;
             this._finisherRamHit = false;
             this._playerPunchAnim = 0;
-            if (this.characterId === 'luffy_g5') {
-              // GEAR 5 EPIC LAST-LETTER FINISHER: GUM-GUM STAR GUN (WHITE STAR GUN)!
-              this._finisherType = 'star_gun';
-              this._transitionTimer = this.level === MAX_LEVEL ? 1.75 : 1.38;
-              TG.Core.audio.playStarGunLaunch();
-              this._spawnFloatText('GUM-GUM STAR GUN!', 520, 232, '#fef08a');
+            if (this.characterId === 'zoro') {
+              // RORONOA ZORO FINISHER: SANTORYU — ONI GIRI!
+              this._finisherType = 'zoro_slash';
+              this._transitionTimer = this.level === this.maxLevel ? 1.75 : 1.38;
+              TG.Core.audio.playWhipSnap();
+              this._spawnFloatText('SANTORYU: ONI GIRI!', 520, 210, '#4ade80');
+            } else if (this.characterId === 'sanji') {
+              // SANJI FINISHER: DIABLE JAMBE — CONCASSÉ!
+              this._finisherType = 'sanji_diable';
+              this._transitionTimer = this.level === this.maxLevel ? 1.75 : 1.38;
+              TG.Core.audio.playDiableIgnite();
+              this._spawnFloatText('DIABLE JAMBE!', 520, 210, '#fb923c');
+            } else if (this.characterId === 'luffy_g5') {
+              // GEAR 5 MIXES TWO EPIC FINISHERS: GUM-GUM STAR GUN & GUM-GUM LIGHTNING THROW!
+              const useLightning = this._g5FinisherCycle % 2 === 1;
+              this._g5FinisherCycle += 1;
+              if (useLightning) {
+                this._finisherType = 'lightning_throw';
+                this._transitionTimer = this.level === this.maxLevel ? 1.85 : 1.48;
+                TG.Core.audio.playLightningGrab();
+                this._spawnFloatText('GUM-GUM LIGHTNING!', 520, 145, '#fde047');
+              } else {
+                this._finisherType = 'star_gun';
+                this._transitionTimer = this.level === this.maxLevel ? 1.75 : 1.38;
+                TG.Core.audio.playStarGunLaunch();
+                this._spawnFloatText('GUM-GUM STAR GUN!', 520, 232, '#fef08a');
+              }
+            } else if (this.characterId === 'black_nika') {
+              // BLACK NIKA MIXES TWO EPIC FINISHERS: BLACK STAR GUN & LEGENDARY SWORD THROW!
+              const useSword = this._nikaFinisherCycle % 2 === 1;
+              this._nikaFinisherCycle += 1;
+              if (useSword) {
+                this._finisherType = 'sword_throw';
+                this._transitionTimer = this.level === this.maxLevel ? 1.85 : 1.48;
+                TG.Core.audio.playSwordThrow();
+                this._spawnFloatText('LEGENDARY SWORD THROW!', 520, 145, '#fde047');
+              } else {
+                this._finisherType = 'star_gun';
+                this._transitionTimer = this.level === this.maxLevel ? 1.75 : 1.38;
+                TG.Core.audio.playStarGunLaunch();
+                this._spawnFloatText('BLACK STAR GUN!', 520, 232, '#fca5a5');
+              }
             } else {
               // LUFFY EPIC LAST-LETTER FINISHER: STRETCH, GRAB & RAM (GOMU ROCKET)!
               this._finisherType = 'rocket';
-              this._transitionTimer = this.level === MAX_LEVEL ? 1.55 : 1.12;
+              this._transitionTimer = this.level === this.maxLevel ? 1.55 : 1.12;
               TG.Core.audio.playRocketRam();
               this._spawnFloatText('GOMU ROCKET!', 520, 240, '#fde047');
             }
           } else {
             TG.Core.audio.playPunch();
             TG.Core.audio.playAlienDown();
-            this._transitionTimer = this.level === MAX_LEVEL ? 1.35 : 0.9;
-            this._spawnBurst(alienHitX + 25, 340, '#4ade80', 22);
-            this._spawnFloatText('KO!', alienHitX, 245, '#4ade80');
+            this._transitionTimer = this.level === this.maxLevel ? 1.35 : 0.9;
+            const koColors = { zoro: '#4ade80', sanji: '#f97316', chopper: '#f472b6' };
+            const koLabels = { zoro: 'SANTORYU KO!', sanji: 'DIABLE JAMBE KO!', chopper: 'CHOPPER KO!' };
+            const koCol = koColors[this.characterId] || '#4ade80';
+            this._spawnBurst(alienHitX + 25, 340, koCol, 22);
+            this._spawnFloatText(koLabels[this.characterId] || 'KO!', alienHitX, 245, koCol);
           }
-          if (this.level === MAX_LEVEL) {
+          if (this.level === this.maxLevel) {
             TG.Core.audio.playVictory();
           }
           return { hit: true };
         }
 
-        if (useKick) {
+        if (this.characterId === 'zoro') {
+          TG.Core.audio.playWhipSnap();
+        } else if (useKick) {
           if (isStretchy) TG.Core.audio.playWhipSnap();
           else TG.Core.audio.playKick();
         } else {
@@ -290,13 +370,20 @@
 
         const punchLabels = {
           luffy: useKick ? 'GOMU GOMU WHIP!' : 'GOMU POW!',
-          luffy_g5: useKick ? 'GEAR 5 WHIP!' : 'GEAR 5 POW!'
+          luffy_g5: useKick ? 'GEAR 5 WHIP!' : 'GEAR 5 POW!',
+          black_nika: useKick ? 'SHADOW WHIP!' : 'BLACK NIKA POW!',
+          zoro: this._punchHand === 0 ? 'THREE-SWORD SLASH!' : 'SANTORYU SLASH!',
+          sanji: useKick ? 'DIABLE JAMBE!' : 'BLACK LEG KICK!',
+          chopper: useKick ? 'HOOF KICK!' : 'KUNG FU POINT!'
         };
         const label = wasCounter
           ? 'COUNTER!'
           : (punchLabels[this.characterId] || (useKick ? 'KICK!' : 'POW!'));
-        this._spawnBurst(alienHitX, useKick ? 345 : 310, wasCounter ? '#38bdf8' : (useKick ? '#f97316' : '#facc15'), 12);
-        this._spawnFloatText(label, alienHitX, 250, wasCounter ? '#38bdf8' : (useKick ? '#fb923c' : '#fde047'));
+        const heroHitColor = this.characterId === 'zoro'
+          ? '#4ade80'
+          : (this.characterId === 'sanji' ? '#f97316' : (this.characterId === 'chopper' ? '#f472b6' : (useKick ? '#f97316' : '#facc15')));
+        this._spawnBurst(alienHitX, useKick ? 345 : 310, wasCounter ? '#38bdf8' : heroHitColor, 12);
+        this._spawnFloatText(label, alienHitX, 250, wasCounter ? '#38bdf8' : heroHitColor);
         return { hit: true };
       }
 
@@ -335,6 +422,9 @@
       if (this._playerPunchAnim > 0) this._playerPunchAnim = Math.max(0, this._playerPunchAnim - dt);
       if (this._alienHurtAnim > 0) this._alienHurtAnim = Math.max(0, this._alienHurtAnim - dt);
       if (this._shakeTimer > 0) this._shakeTimer = Math.max(0, this._shakeTimer - dt);
+      if (this._shieldBlockTimer > 0) this._shieldBlockTimer = Math.max(0, this._shieldBlockTimer - dt);
+      if (this._shieldCooldown > 0) this._shieldCooldown = Math.max(0, this._shieldCooldown - dt);
+      if (this._shieldBlockFlash > 0) this._shieldBlockFlash = Math.max(0, this._shieldBlockFlash - dt);
 
       for (let i = this._particles.length - 1; i >= 0; i--) {
         const p = this._particles[i];
@@ -379,7 +469,63 @@
         }
       } else if (this.phase === 'alien_ko') {
         if (this._finisherActive) {
-          if (this._finisherType === 'star_gun') {
+          if (this._finisherType === 'lightning_throw') {
+            this._finisherT = Math.min(1, this._finisherT + dt / 1.12);
+            // Trigger massive thunderbolt impact + electrocution sparks when thrown lightning hits alien!
+            if (!this._finisherRamHit && this._finisherT >= 0.60) {
+              this._finisherRamHit = true;
+              this._shakeTimer = 0.44;
+              TG.Core.audio.playThunderStrike();
+              TG.Core.audio.playAlienDown();
+              this._spawnBurst(795, 320, '#fde047', 26);
+              this._spawnBurst(795, 320, '#38bdf8', 18);
+              this._spawnBurst(795, 320, '#ffffff', 14);
+              this._spawnStarBurst(795, 300, 10);
+              this._spawnFloatText('⚡ ZAP! KO! ⚡', 795, 224, '#fde047');
+            }
+          } else if (this._finisherType === 'sword_throw') {
+            this._finisherT = Math.min(1, this._finisherT + dt / 1.12);
+            // Trigger massive Legendary Sword slash impact when hurled sword impales the street & alien!
+            if (!this._finisherRamHit && this._finisherT >= 0.60) {
+              this._finisherRamHit = true;
+              this._shakeTimer = 0.44;
+              TG.Core.audio.playSwordThrow();
+              TG.Core.audio.playAlienDown();
+              this._spawnBurst(795, 320, '#ef4444', 26);
+              this._spawnBurst(795, 320, '#fde047', 20);
+              this._spawnBurst(795, 320, '#ffffff', 12);
+              this._spawnStarBurst(795, 300, 10);
+              this._spawnFloatText('⚔️ SLASH! KO! ⚔️', 795, 224, '#fde047');
+            }
+          } else if (this._finisherType === 'zoro_slash') {
+            this._finisherT = Math.min(1, this._finisherT + dt / 1.04);
+            // Trigger massive emerald Three-Sword dash-through slash impact!
+            if (!this._finisherRamHit && this._finisherT >= 0.50) {
+              this._finisherRamHit = true;
+              this._shakeTimer = 0.42;
+              TG.Core.audio.playZoroSlash();
+              TG.Core.audio.playAlienDown();
+              this._spawnBurst(640, 320, '#4ade80', 26);
+              this._spawnBurst(640, 320, '#bbf7d0', 18);
+              this._spawnBurst(640, 320, '#facc15', 12);
+              this._spawnStarBurst(640, 300, 10);
+              this._spawnFloatText('⚔️ ONI GIRI! KO! ⚔️', 640, 224, '#4ade80');
+            }
+          } else if (this._finisherType === 'sanji_diable') {
+            this._finisherT = Math.min(1, this._finisherT + dt / 1.06);
+            // Trigger massive flaming Diable Jambe Concasse drop-kick impact!
+            if (!this._finisherRamHit && this._finisherT >= 0.54) {
+              this._finisherRamHit = true;
+              this._shakeTimer = 0.44;
+              TG.Core.audio.playDiableImpact();
+              TG.Core.audio.playAlienDown();
+              this._spawnBurst(640, 325, '#f97316', 28);
+              this._spawnBurst(640, 325, '#facc15', 22);
+              this._spawnBurst(640, 325, '#ef4444', 16);
+              this._spawnStarBurst(640, 302, 12);
+              this._spawnFloatText('🔥 CONCASSÉ! KO! 🔥', 640, 224, '#fde047');
+            }
+          } else if (this._finisherType === 'star_gun') {
             this._finisherT = Math.min(1, this._finisherT + dt / 1.05);
             // Trigger massive Gum-Gum Star Gun impact burst + cartoon stars at exact punch contact!
             if (!this._finisherRamHit && this._finisherT >= 0.58) {
@@ -406,7 +552,7 @@
         }
         this._transitionTimer -= dt;
         if (this._transitionTimer <= 0) {
-          if (this.level >= MAX_LEVEL) {
+          if (this.level >= this.maxLevel) {
             this.phase = 'victory';
             this._reportFinish(true);
           } else {
@@ -423,9 +569,9 @@
     }
 
     getHudState() {
-      const isBoss = this.level === MAX_LEVEL;
+      const isBoss = this.level === this.maxLevel;
       let banner = isBoss
-        ? 'FINAL LEVEL 20: GIANT ALIEN BOSS! Type fast to punch!'
+        ? 'FINAL LEVEL ' + this.maxLevel + ': GIANT ALIEN BOSS! Type fast to punch!'
         : 'Type the word to punch! Pause 1s and the alien strikes back!';
       let urgent = false;
 
@@ -465,7 +611,7 @@
       const H = 520;
       const streetY = 415;
       const offsetX = Math.round((W - 1120) / 2);
-      const isBoss = this.level === MAX_LEVEL;
+      const isBoss = this.level === this.maxLevel;
 
       ctx.save();
       if (this._shakeTimer > 0 && !this.reducedMotion) {
@@ -554,11 +700,94 @@
       const alienLunging = isStretchy && (this.phase === 'stunned' || this.phase === 'player_ko_fall');
       let alienX = (alienLunging ? basePlayerX + 125 : baseAlienX) + offsetX;
 
-      // Luffy Rocket OR Gear 5 Gum-Gum Star Gun Last-Letter Finisher!
+      // Luffy Rocket, Gear 5 Star Gun / Lightning Throw, Black Nika Star Gun / Sword Throw, Zoro Oni Giri, or Sanji Diable Jambe!
       const finisherOn = this._finisherActive && this.phase === 'alien_ko';
       const isStarGun = finisherOn && this._finisherType === 'star_gun';
-      const isRocket = finisherOn && !isStarGun;
-      if (isStarGun) {
+      const isLightning = finisherOn && this._finisherType === 'lightning_throw';
+      const isSwordThrow = finisherOn && this._finisherType === 'sword_throw';
+      const isZoroSlash = finisherOn && this._finisherType === 'zoro_slash';
+      const isSanjiDiable = finisherOn && this._finisherType === 'sanji_diable';
+      const isSkyThrow = isLightning || isSwordThrow;
+      const isRocket = finisherOn && !isStarGun && !isSkyThrow && !isZoroSlash && !isSanjiDiable;
+      let playerFacing = 1;
+      if (isZoroSlash) {
+        if (this._finisherT < 0.34) {
+          // Phase 1: Zoro crouches into Three-Sword stance charging emerald wind aura!
+          const ch = this._finisherT / 0.34;
+          playerX = (basePlayerX - ch * 26) + offsetX;
+          playerY = streetY + 4;
+          playerTilt = 0.22;
+        } else if (this._finisherT < 0.54) {
+          // Phase 2: Blinding emerald dash-through slash right PAST the alien!
+          const dash = (this._finisherT - 0.34) / 0.20;
+          const easeDash = 1 - Math.pow(1 - dash, 2);
+          playerX = TG.Util.lerp(basePlayerX - 26, baseAlienX + 135, easeDash) + offsetX;
+          playerY = streetY - Math.sin(dash * Math.PI) * 18;
+          playerTilt = 0.42;
+        } else {
+          // Phase 3: Cool anime post-slash stance behind the collapsing alien!
+          const settle = Math.min(1, (this._finisherT - 0.54) / 0.46);
+          playerX = (baseAlienX + 135) + offsetX;
+          playerY = streetY;
+          playerTilt = 0;
+          playerFacing = -1;
+          alienX = (baseAlienX - Math.min(34, settle * 42)) + offsetX;
+        }
+      } else if (isSanjiDiable) {
+        if (this._finisherT < 0.32) {
+          // Phase 1: Rapid flaming heel-spin charging Diable Jambe tornado!
+          const spin = this._finisherT / 0.32;
+          playerX = (basePlayerX + Math.sin(spin * Math.PI * 6) * 8) + offsetX;
+          playerY = streetY;
+          playerTilt = Math.sin(spin * Math.PI * 8) * 0.16;
+          playerFacing = Math.floor(spin * 8) % 2 === 0 ? 1 : -1;
+        } else if (this._finisherT < 0.56) {
+          // Phase 2: Sky-high vault & blazing diagonal Concasse meteor axe-kick straight onto the alien!
+          const dive = (this._finisherT - 0.32) / 0.24;
+          playerX = TG.Util.lerp(basePlayerX, baseAlienX - 34, dive) + offsetX;
+          playerY = streetY - Math.sin(dive * Math.PI) * 205;
+          playerTilt = dive < 0.45 ? -0.25 : 0.46;
+        } else {
+          // Phase 3: Graceful acrobatic flip back to stance as the scorched alien blasts away!
+          const back = Math.min(1, (this._finisherT - 0.56) / 0.44);
+          playerX = TG.Util.lerp(baseAlienX - 34, basePlayerX + 60, back) + offsetX;
+          playerY = streetY - Math.sin(back * Math.PI) * 68;
+          playerTilt = 0;
+          alienX = (baseAlienX + Math.min(82, back * 96)) + offsetX;
+        }
+      } else if (isSkyThrow) {
+        if (this._finisherT < 0.34) {
+          // Phase 1: Gear 5 leaps HIGH into the storm clouds to grab a lightning bolt from the sky!
+          const up = TG.Util.clamp(this._finisherT / 0.24, 0, 1);
+          const easeUp = 1 - Math.pow(1 - up, 2);
+          playerX = TG.Util.lerp(basePlayerX, basePlayerX + 135, easeUp) + offsetX;
+          playerY = TG.Util.lerp(streetY, 190, easeUp);
+          playerTilt = -0.1 * easeUp;
+        } else if (this._finisherT < 0.50) {
+          // Phase 2: Coils back mid-air aiming the giant grabbed lightning bolt down at the alien!
+          const aim = (this._finisherT - 0.34) / 0.16;
+          playerX = (basePlayerX + 135 - aim * 16) + offsetX;
+          playerY = 190 - Math.sin(aim * Math.PI) * 14;
+          playerTilt = -0.24;
+        } else if (this._finisherT < 0.66) {
+          // Phase 3: Hurls the lightning bolt down onto the alien!
+          const hurl = (this._finisherT - 0.50) / 0.16;
+          playerX = (basePlayerX + 119 + hurl * 32) + offsetX;
+          playerY = 190 + hurl * 24;
+          playerTilt = 0.32;
+          if (this._finisherT >= 0.60) {
+            const impactPush = (this._finisherT - 0.60) / 0.06;
+            alienX = (baseAlienX + Math.round(impactPush * 30)) + offsetX;
+          }
+        } else {
+          // Phase 4: Gear 5 bounces gracefully back down to the street while electrocuted alien falls KO'd!
+          const land = Math.min(1, (this._finisherT - 0.66) / 0.34);
+          playerX = TG.Util.lerp(basePlayerX + 151, basePlayerX + 190, land) + offsetX;
+          playerY = TG.Util.lerp(214, streetY, land * land);
+          playerTilt = 0;
+          alienX = (baseAlienX + 30 + Math.min(68, land * 74)) + offsetX;
+        }
+      } else if (isStarGun) {
         if (this._finisherT < 0.44) {
           // Phase 1: Gear 5 leaps forward-up while stretching his Star Gun arm WAY, WAY BACK across the left side!
           const w = this._finisherT / 0.44;
@@ -601,16 +830,25 @@
       if (this.phase === 'player_ko_fall' || this.phase === 'ko') playerPose = 'ko';
       else if (this.phase === 'victory') playerPose = 'victory';
       else if (this.phase === 'stunned') playerPose = 'hurt';
+      else if (isZoroSlash) playerPose = this._finisherT >= 0.54 ? 'victory' : 'punch';
+      else if (isSanjiDiable) playerPose = this._finisherT >= 0.62 ? 'victory' : 'kick';
+      else if (isSkyThrow) playerPose = this._finisherT >= 0.66 || this._finisherT < 0.44 ? 'victory' : 'jump';
       else if (finisherOn) playerPose = this._finisherT >= (isStarGun ? 0.68 : 0.64) ? 'victory' : 'jump';
       else if (this._playerPunchAnim > 0 && !isStretchy) playerPose = this.lastAttackType;
 
       let alienPose = 'idle';
-      const impactMark = isStarGun ? 0.58 : 0.62;
+      const impactMark = isZoroSlash ? 0.50 : (isSanjiDiable ? 0.54 : (isStarGun ? 0.58 : (isSkyThrow ? 0.60 : 0.62)));
       if (this.phase === 'victory' || (this.phase === 'alien_ko' && (!finisherOn || this._finisherT >= impactMark))) {
         alienPose = 'ko';
       } else if (isRocket && this._finisherT >= 0.22) {
         alienPose = 'hurt';
       } else if (isStarGun && this._finisherT >= 0.52) {
+        alienPose = 'hurt';
+      } else if (isSkyThrow && this._finisherT >= 0.54) {
+        alienPose = 'hurt';
+      } else if (isZoroSlash && this._finisherT >= 0.42) {
+        alienPose = 'hurt';
+      } else if (isSanjiDiable && this._finisherT >= 0.48) {
         alienPose = 'hurt';
       } else if (this.phase === 'stunned' || this.phase === 'player_ko_fall') {
         alienPose = 'punch';
@@ -632,6 +870,82 @@
       if (stretchingKick && !finisherOn) {
         // Lean back on the standing leg as Luffy / Gear 5 lifts their whole front leg for Gum-Gum Whip!
         playerTilt = -0.14;
+      }
+
+      // Swirling storm clouds roll across the night sky for Gear 5 Lightning & Black Nika Legendary Sword Throw!
+      if (isSkyThrow) {
+        const cloudAlpha = this._finisherT > 0.85 ? (1 - this._finisherT) / 0.15 : Math.min(1, this._finisherT / 0.14);
+        TG.Game.Sprites.drawStormClouds(ctx, W * 0.5, 58, Math.min(W - 80, 760), this.time, cloudAlpha);
+        // Brief sky flash right on impact!
+        if (this._finisherT >= 0.59 && this._finisherT <= 0.72) {
+          const skyFlash = 1 - Math.abs(this._finisherT - 0.63) / 0.09;
+          ctx.fillStyle = isSwordThrow
+            ? 'rgba(239, 68, 68, ' + (TG.Util.clamp(skyFlash, 0, 1) * 0.26).toFixed(2) + ')'
+            : 'rgba(254, 249, 195, ' + (TG.Util.clamp(skyFlash, 0, 1) * 0.28).toFixed(2) + ')';
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      // Zoro Oni Giri emerald Haki wind-rings (charging) + blinding horizontal triple dash-streak!
+      if (isZoroSlash && this._finisherT < 0.36) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.8)';
+        ctx.lineWidth = 4;
+        for (let ring = 0; ring < 3; ring++) {
+          const ry = playerY - 18 - ring * 26;
+          const rw = 42 + ring * 15 + Math.sin(this.time * 32 + ring) * 9;
+          ctx.beginPath();
+          ctx.ellipse(playerX, ry, rw, 10, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (isZoroSlash && this._finisherT >= 0.34 && this._finisherT < 0.72) {
+        const streakAlpha = this._finisherT < 0.54 ? 0.92 : Math.max(0, 1 - (this._finisherT - 0.54) / 0.18);
+        ctx.save();
+        ctx.globalAlpha = streakAlpha;
+        const sLeft = basePlayerX - 20 + offsetX;
+        const sRight = Math.min(playerX, baseAlienX + 135 + offsetX);
+        const sW = Math.max(10, sRight - sLeft);
+        // Three parallel emerald Santoryu dash speed-ribbons!
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(sLeft, streetY - 68, sW, 12);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(sLeft, streetY - 50, sW, 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sLeft, streetY - 45, sW, 6);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(sLeft, streetY - 28, sW, 10);
+        ctx.restore();
+      }
+
+      // Sanji Diable Jambe blazing fire tornado (charge) + blazing meteor arc trail (dive)!
+      if (isSanjiDiable && this._finisherT < 0.34) {
+        ctx.save();
+        for (let ring = 0; ring < 4; ring++) {
+          const ry = playerY - 10 - ring * 22;
+          const rw = 26 + ring * 12 + Math.sin(this.time * 36 + ring * 1.4) * 8;
+          ctx.strokeStyle = ring % 2 === 0 ? '#f97316' : '#facc15';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.ellipse(playerX, ry, rw, 9, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (isSanjiDiable && this._finisherT >= 0.32 && this._finisherT < 0.64) {
+        // Blazing fire comet aura trailing Sanji's sky-dive Concasse kick!
+        ctx.save();
+        const cometAlpha = this._finisherT < 0.56 ? 0.9 : Math.max(0, 1 - (this._finisherT - 0.56) / 0.08);
+        ctx.globalAlpha = cometAlpha;
+        for (let f = 0; f < 5; f++) {
+          const rad = 46 - f * 7;
+          const ox = -f * 20;
+          const oy = -f * 16;
+          ctx.fillStyle = f % 2 === 0 ? '#f97316' : '#facc15';
+          ctx.beginPath();
+          ctx.arc(playerX + ox, playerY - 32 + oy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
       // Swirling white Gear 5 wind-vortex behind Gear 5 during Star Gun spin wind-up!
@@ -662,6 +976,7 @@
         const fistX = TG.Util.lerp(backShX - 45, maxPullX, stretchEase) + pullJitter;
         const fistY = backShY - 14 - Math.sin(w * Math.PI) * 20;
         TG.Game.Sprites.drawStarGunPunch(ctx, backShX, backShY, fistX, fistY, {
+          variant: this.characterId,
           inflate: 0.48 + stretchEase * 0.72,
           time: this.time
         });
@@ -677,7 +992,7 @@
         scale: 4.1,
         pose: playerPose,
         time: this.time,
-        facing: 1,
+        facing: playerFacing,
         punchHand: this._punchHand,
         hideFrontArm: stretchingPunch || finisherGrabbing || starGunArmActive,
         hideFrontLeg: stretchingKick
@@ -691,6 +1006,197 @@
         time: this.time
       });
 
+      // Zoro ONI GIRI Triple Emerald X-Slash across the alien on impact!
+      if (isZoroSlash && this._finisherT >= 0.48 && this._finisherT <= 0.86) {
+        const slashAlpha = 1 - Math.max(0, (this._finisherT - 0.62) / 0.24);
+        const cx = alienX;
+        const cy = streetY - (isBoss ? 78 : 48);
+        ctx.save();
+        ctx.globalAlpha = TG.Util.clamp(slashAlpha, 0, 1);
+        ctx.lineCap = 'round';
+        // Diagonal slash 1 (top-left -> bottom-right)
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.moveTo(cx - 88, cy - 72);
+        ctx.lineTo(cx + 88, cy + 72);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        // Diagonal slash 2 (top-right -> bottom-left)
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 22;
+        ctx.beginPath();
+        ctx.moveTo(cx + 88, cy - 72);
+        ctx.lineTo(cx - 88, cy + 72);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        // Center horizontal 3rd sword (Wado Ichimonji!) slash!
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(cx - 102, cy);
+        ctx.lineTo(cx + 102, cy);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Sanji DIABLE JAMBE blazing fireball explosion & shockwave ring on impact!
+      if (isSanjiDiable && this._finisherT >= 0.53 && this._finisherT <= 0.88) {
+        const prog = (this._finisherT - 0.53) / 0.35;
+        const boomAlpha = 1 - Math.max(0, (this._finisherT - 0.66) / 0.22);
+        const cx = alienX - 6;
+        const cy = streetY - (isBoss ? 72 : 44);
+        ctx.save();
+        ctx.globalAlpha = TG.Util.clamp(boomAlpha, 0, 1);
+        // Blazing fire pillar & expanding shockwave ring
+        const grad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 70 + prog * 65);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.35, '#facc15');
+        grad.addColorStop(0.7, '#f97316');
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 70 + prog * 65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.ellipse(cx, streetY - 6, 48 + prog * 92, 16 + prog * 18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // BLACK NIKA SPECIAL ABILITY: Raised Legendary Round Sun-Shield (blocks attacks via SPACE!)
+      if (this.characterId === 'black_nika' && (this._shieldBlockTimer > 0 || this._shieldBlockFlash > 0)) {
+        TG.Game.Sprites.drawLegendaryShield(ctx, playerX + 36, playerY - 46, {
+          radius: 34,
+          time: this.time,
+          blockFlash: this._shieldBlockFlash
+        });
+      }
+
+      // Black Nika LEGENDARY SWORD THROW: summon the Legendary Sword in the sky -> hurl it down onto the alien!
+      if (isSwordThrow) {
+        const targetY = streetY - (isBoss ? 72 : 34);
+        const handX = playerX + 20;
+        const handY = playerY - 68;
+
+        if (this._finisherT < 0.34) {
+          // Summoning & raising the gleaming Legendary Sword overhead!
+          const grow = TG.Util.clamp(this._finisherT / 0.22, 0.3, 1);
+          TG.Game.Sprites.drawLegendarySword(ctx, handX, handY, handX - 18, handY - 120 * grow, {
+            time: this.time
+          });
+        } else if (this._finisherT < 0.50) {
+          // Coiling back mid-air aiming the Legendary Sword straight down at the alien!
+          const ang = Math.atan2(targetY - handY, alienX - handX);
+          const hiltX = handX - Math.cos(ang) * 45;
+          const hiltY = handY - Math.sin(ang) * 45;
+          const tipX = handX + Math.cos(ang) * 145;
+          const tipY = handY + Math.sin(ang) * 145;
+          TG.Game.Sprites.drawLegendarySword(ctx, hiltX, hiltY, tipX, tipY, {
+            time: this.time
+          });
+        } else if (this._finisherT < 0.62) {
+          // HURLING the Legendary Sword diagonally down into the alien!
+          const fly = TG.Util.clamp((this._finisherT - 0.50) / 0.10, 0, 1);
+          const tipX = TG.Util.lerp(handX + 115, alienX - 6, fly);
+          const tipY = TG.Util.lerp(handY + 60, streetY - 6, fly);
+          const hiltX = tipX - 140;
+          const hiltY = tipY - 95;
+          TG.Game.Sprites.drawLegendarySword(ctx, hiltX, hiltY, tipX, tipY, {
+            time: this.time
+          });
+        } else {
+          // Impact: Legendary Sword slams & sticks dramatically into the city street beside the KO'd alien!
+          const stickX = baseAlienX - 18 + offsetX;
+          TG.Game.Sprites.drawLegendarySword(ctx, stickX - 66, streetY - 135, stickX, streetY - 4, {
+            time: this.time
+          });
+          if (this._finisherT <= 0.80) {
+            const slashAlpha = 1 - Math.max(0, (this._finisherT - 0.64) / 0.16);
+            ctx.save();
+            ctx.globalAlpha = TG.Util.clamp(slashAlpha, 0, 1);
+            TG.Game.Sprites.drawStarShape(ctx, alienX - 6, targetY, 68, 22, this.time * 14, '#ef4444', '#fde047');
+            TG.Game.Sprites.drawStarShape(ctx, alienX - 6, targetY, 38, 14, -this.time * 10, '#ffffff', null);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Gear 5 GUM-GUM LIGHTNING: grab lightning bolt from the sky -> hurl it straight down onto the alien!
+      if (isLightning) {
+        const targetY = streetY - (isBoss ? 86 : 48);
+        const handX = playerX + 20;
+        const handY = playerY - 72;
+
+        if (this._finisherT >= 0.12 && this._finisherT < 0.34) {
+          // Lightning bolt strikes down from storm clouds straight into Gear 5's raised hand!
+          const reach = TG.Util.clamp((this._finisherT - 0.12) / 0.14, 0.2, 1);
+          const boltEndY = TG.Util.lerp(60, handY + 12, reach);
+          TG.Game.Sprites.drawLightningBolt(ctx, handX + 18, 56, handX, boltEndY, {
+            thickness: 10,
+            jag: 18,
+            segments: 6,
+            time: this.time,
+            tipSpear: false
+          });
+        } else if (this._finisherT >= 0.34 && this._finisherT < 0.50) {
+          // Gear 5 holds the crackling rubber lightning bolt like a giant golden spear aimed down at the alien!
+          const ang = Math.atan2(targetY - handY, alienX - handX);
+          const tailX = handX - Math.cos(ang) * 115;
+          const tailY = handY - Math.sin(ang) * 115;
+          const tipX = handX + Math.cos(ang) * 125;
+          const tipY = handY + Math.sin(ang) * 125;
+          TG.Game.Sprites.drawLightningBolt(ctx, tailX, tailY, tipX, tipY, {
+            thickness: 11,
+            jag: 15,
+            segments: 6,
+            time: this.time,
+            tipSpear: true
+          });
+        } else if (this._finisherT >= 0.50 && this._finisherT < 0.64) {
+          // HURLING the giant lightning spear diagonally down straight into the alien!
+          const fly = TG.Util.clamp((this._finisherT - 0.50) / 0.11, 0, 1);
+          const tipX = TG.Util.lerp(handX + 95, alienX, fly);
+          const tipY = TG.Util.lerp(handY + 45, targetY, fly);
+          const tailX = TG.Util.lerp(handX - 55, alienX - 185, fly);
+          const tailY = TG.Util.lerp(handY - 30, targetY - 120, fly);
+          TG.Game.Sprites.drawLightningBolt(ctx, tailX, tailY, tipX, tipY, {
+            thickness: 13,
+            jag: 16,
+            segments: 6,
+            time: this.time,
+            tipSpear: true
+          });
+        }
+
+        // Colossal impact thunderbolt pillar & electric arcs jolting the KO'd alien!
+        if (this._finisherT >= 0.59 && this._finisherT <= 0.84) {
+          const zapAlpha = 1 - Math.max(0, (this._finisherT - 0.66) / 0.18);
+          ctx.save();
+          ctx.globalAlpha = TG.Util.clamp(zapAlpha, 0, 1);
+          TG.Game.Sprites.drawLightningBolt(ctx, alienX - 24, 56, alienX, streetY - 6, {
+            thickness: 16,
+            jag: 22,
+            segments: 7,
+            time: this.time,
+            tipSpear: false
+          });
+          // Electric impact starburst ring on the street!
+          TG.Game.Sprites.drawStarShape(ctx, alienX, targetY, 68, 24, this.time * 16, '#fde047', '#ffffff');
+          TG.Game.Sprites.drawStarShape(ctx, alienX, targetY, 40, 16, -this.time * 12, '#38bdf8', null);
+          ctx.restore();
+        }
+      }
+
       // Gear 5 GUM-GUM STAR GUN: explosive forward snap-punch + cartoon impact flash + orbiting stars!
       if (isStarGun) {
         if (starGunArmActive && !starGunWindingUp) {
@@ -703,6 +1209,7 @@
           const fistX = TG.Util.lerp(launchFromX, alienX - 10, shoot);
           const fistY = TG.Util.lerp(shY - 16, targetHeadY, shoot);
           TG.Game.Sprites.drawStarGunPunch(ctx, shX, shY, fistX, fistY, {
+            variant: this.characterId,
             inflate: 1.2,
             time: this.time
           });
@@ -811,6 +1318,21 @@
       const hpRatio = TG.Util.clamp(this.hp / this.maxHp, 0, 1);
       ctx.fillStyle = this.difficulty === 'ultra' ? '#f43f5e' : (hpRatio > 0.35 ? '#22c55e' : '#ef4444');
       ctx.fillRect(34, 41, Math.round(280 * hpRatio), 14);
+
+      // Black Nika exclusive Legendary Shield status pill right below his HP bar!
+      if (this.characterId === 'black_nika') {
+        const ready = this._shieldCooldown <= TIMER_EPS && this._shieldBlockTimer <= TIMER_EPS;
+        const active = this._shieldBlockTimer > TIMER_EPS;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.fillRect(24, 66, 300, 22);
+        ctx.fillStyle = active ? '#fde047' : (ready ? '#fca5a5' : '#94a3b8');
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'left';
+        const shieldTxt = active
+          ? 'LEGENDARY SHIELD UP! (BLOCKING)'
+          : (ready ? '[SPACE] LEGENDARY SHIELD: READY!' : 'SHIELD RECHARGING... ' + this._shieldCooldown.toFixed(1) + 's');
+        ctx.fillText(shieldTxt, 34, 81);
+      }
 
       // Alien HP bar (right, represents remaining letters in word!)
       const alienRemain = Math.max(0, this.word.length - this.charIndex);

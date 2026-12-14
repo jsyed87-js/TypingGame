@@ -12,7 +12,17 @@
   const GAME_TITLES = {
     platformer: 'Volcano Platformer',
     dungeon: 'Pyramid Dungeon Crawl',
-    fighter: 'Street Alien Fighter'
+    fighter: 'Street Alien Fighter',
+    shooter: 'Space Starfighter',
+    dash: 'Geometry Dash'
+  };
+
+  const GAME_SHORT_TITLES = {
+    platformer: 'Volcano',
+    dungeon: 'Pyramid',
+    fighter: 'Fighter',
+    shooter: 'Starfighter',
+    dash: 'Geometry Dash'
   };
 
   const SUGGESTION_FORM = {
@@ -103,6 +113,16 @@
       this._lastCssH = 0;
       this._lastRenderedWord = '';
       this._lastRenderedCharIdx = -1;
+      this._builderDraft = null;
+      this._builderPose = 'victory';
+      this._builderRaf = null;
+      this._builderTime = 0;
+      this._builderLastTs = 0;
+      this._builderControlsBuilt = false;
+      this._lbGameFilter = 'all';
+      this._lbDiffFilter = 'all';
+      this._lbScores = [];
+      this._lbSource = 'online';
 
       this._carousel = new TG.UI.CharacterCarousel({
         canvas: this._els.carouselCanvas,
@@ -110,7 +130,8 @@
         roleEl: this._els.carouselRole,
         outfitEl: this._els.carouselOutfit,
         badgeEl: this._els.carouselBadge,
-        selectBtn: this._els.carouselSelectBtn
+        selectBtn: this._els.carouselSelectBtn,
+        buildBtn: this._els.carouselBuildBtn
       });
 
       this._keyboardHint = new TG.UI.KeyboardHint(this._els.keyboardHint);
@@ -137,6 +158,7 @@
         profileBtn: id('profileBtn'),
         seasonBtn: id('seasonBtn'),
         musicBtn: id('musicBtn'),
+        leaderboardBtn: id('leaderboardBtn'),
         statsBtn: id('statsBtn'),
         soundBtn: id('soundBtn'),
         heroMiniCanvas: id('heroMiniCanvas'),
@@ -149,9 +171,18 @@
         bestPlatformer: id('bestPlatformer'),
         bestDungeon: id('bestDungeon'),
         bestFighter: id('bestFighter'),
+        bestShooter: id('bestShooter'),
+        bestDash: id('bestDash'),
         previewPlatformer: id('previewPlatformer'),
         previewDungeon: id('previewDungeon'),
         previewFighter: id('previewFighter'),
+        previewShooter: id('previewShooter'),
+        previewDash: id('previewDash'),
+        godlyLockOverlay: id('godlyLockOverlay'),
+        godlyLockMsg: id('godlyLockMsg'),
+        godlyEquipLuffyBtn: id('godlyEquipLuffyBtn'),
+        godlyOpenCharsBtn: id('godlyOpenCharsBtn'),
+        godlyCloseBtn: id('godlyCloseBtn'),
 
         // Gameplay HUD
         playGameLabel: id('playGameLabel'),
@@ -174,7 +205,9 @@
         koLevel: id('koLevel'),
         koWpm: id('koWpm'),
         koAcc: id('koAcc'),
+        koLbStatus: id('koLbStatus'),
         koRetryBtn: id('koRetryBtn'),
+        koLbBtn: id('koLbBtn'),
         koHubBtn: id('koHubBtn'),
 
         victoryOverlay: id('victoryOverlay'),
@@ -182,7 +215,9 @@
         vicLevel: id('vicLevel'),
         vicWpm: id('vicWpm'),
         vicAcc: id('vicAcc'),
+        vicLbStatus: id('vicLbStatus'),
         vicAgainBtn: id('vicAgainBtn'),
+        vicLbBtn: id('vicLbBtn'),
         vicHubBtn: id('vicHubBtn'),
 
         pauseOverlay: id('pauseOverlay'),
@@ -200,7 +235,25 @@
         carouselOutfit: id('carouselOutfit'),
         carouselBadge: id('carouselBadge'),
         carouselSelectBtn: id('carouselSelectBtn'),
+        carouselBuildBtn: id('carouselBuildBtn'),
         carouselCloseBtn: id('carouselCloseBtn'),
+
+        // Character Builder Modal
+        builderOverlay: id('builderOverlay'),
+        builderCanvas: id('builderCanvas'),
+        builderPoseRow: id('builderPoseRow'),
+        builderNameInput: id('builderNameInput'),
+        builderRandomBtn: id('builderRandomBtn'),
+        builderHeadgearRow: id('builderHeadgearRow'),
+        builderAccessoryRow: id('builderAccessoryRow'),
+        builderHairColors: id('builderHairColors'),
+        builderSkinColors: id('builderSkinColors'),
+        builderEyeColors: id('builderEyeColors'),
+        builderOutfitColors: id('builderOutfitColors'),
+        builderPantsColors: id('builderPantsColors'),
+        builderGloveColors: id('builderGloveColors'),
+        builderSaveBtn: id('builderSaveBtn'),
+        builderCancelBtn: id('builderCancelBtn'),
 
         // Profiles & Stats Modal
         profileOverlay: id('profileOverlay'),
@@ -220,6 +273,17 @@
         achGrid: id('achGrid'),
         logsBody: id('logsBody'),
         statsCloseBtn: id('statsCloseBtn'),
+
+        // Global Online Leaderboard Modal
+        leaderboardOverlay: id('leaderboardOverlay'),
+        lbSourceBadge: id('lbSourceBadge'),
+        lbSyncBtn: id('lbSyncBtn'),
+        lbRefreshBtn: id('lbRefreshBtn'),
+        lbCloseBtn: id('lbCloseBtn'),
+        lbGameTabs: id('lbGameTabs'),
+        lbDiffTabs: id('lbDiffTabs'),
+        lbBody: id('lbBody'),
+        lbPlayerTagInfo: id('lbPlayerTagInfo'),
 
         // Integrated Music Selection Modal
         musicOverlay: id('musicOverlay'),
@@ -303,6 +367,32 @@
         });
       });
 
+      // Godly Mode Luffy-only modal actions
+      if (e.godlyEquipLuffyBtn) {
+        e.godlyEquipLuffyBtn.addEventListener('click', () => {
+          if (TG.Core.storage.setSelectedCharacter('luffy')) {
+            e.godlyLockOverlay.classList.add('hidden');
+            this._applyProfileToUI();
+            this.startGame('dash', 'godly');
+          }
+        });
+      }
+      if (e.godlyOpenCharsBtn) {
+        e.godlyOpenCharsBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          e.godlyLockOverlay.classList.add('hidden');
+          e.carouselOverlay.classList.remove('hidden');
+          this._carousel.open();
+          this._carousel.focusCharacter('luffy');
+        });
+      }
+      if (e.godlyCloseBtn) {
+        e.godlyCloseBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          e.godlyLockOverlay.classList.add('hidden');
+        });
+      }
+
       // Rotating Character Select Carousel
       e.openCarouselBtn.addEventListener('click', () => {
         TG.Core.audio.playClick();
@@ -317,13 +407,68 @@
         }
       });
       e.carouselCloseBtn.addEventListener('click', () => this._closeCarousel());
+      if (e.carouselBuildBtn) {
+        e.carouselBuildBtn.addEventListener('click', () => this._openBuilder());
+      }
+      if (e.builderCancelBtn) {
+        e.builderCancelBtn.addEventListener('click', () => this._closeBuilder());
+      }
+      if (e.builderSaveBtn) {
+        e.builderSaveBtn.addEventListener('click', () => this._saveBuilder());
+      }
+      if (e.builderRandomBtn) {
+        e.builderRandomBtn.addEventListener('click', () => this._randomizeBuilder());
+      }
+      if (e.builderNameInput) {
+        e.builderNameInput.addEventListener('input', () => {
+          if (this._builderDraft) {
+            this._builderDraft.name = e.builderNameInput.value;
+          }
+        });
+      }
+      if (e.builderCanvas) {
+        e.builderCanvas.addEventListener('click', () => {
+          const cycle = ['victory', 'punch', 'kick', 'jump', 'wave'];
+          const idx = cycle.indexOf(this._builderPose);
+          const next = cycle[(idx + 1) % cycle.length];
+          this._setBuilderPose(next);
+          if (next === 'punch') TG.Core.audio.playPunch();
+          else if (next === 'kick') TG.Core.audio.playKick();
+          else if (next === 'jump') TG.Core.audio.playJump();
+          else TG.Core.audio.playKeyHit(5);
+        });
+      }
+      if (e.builderPoseRow) {
+        e.builderPoseRow.querySelectorAll('[data-pose]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            TG.Core.audio.playClick();
+            this._setBuilderPose(btn.getAttribute('data-pose') || 'victory');
+          });
+        });
+      }
 
       // Allow Left/Right arrow keys when Character Select Carousel is open!
       global.addEventListener('keydown', (ev) => {
+        if (e.builderOverlay && !e.builderOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Escape') {
+            ev.preventDefault();
+            this._closeBuilder();
+          }
+          return;
+        }
+
         if (e.suggestionSuccessOverlay && !e.suggestionSuccessOverlay.classList.contains('hidden')) {
           if (ev.key === 'Escape' || ev.key === 'Enter') {
             ev.preventDefault();
             e.suggestionSuccessOverlay.classList.add('hidden');
+          }
+          return;
+        }
+
+        if (e.leaderboardOverlay && !e.leaderboardOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Escape') {
+            ev.preventDefault();
+            e.leaderboardOverlay.classList.add('hidden');
           }
           return;
         }
@@ -439,6 +584,61 @@
         reader.readAsText(file);
         e.importBackupInput.value = '';
       });
+
+      // Global Online Leaderboard Modal
+      if (e.leaderboardBtn) {
+        e.leaderboardBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          this._openLeaderboardModal({ game: 'all', difficulty: 'all' });
+        });
+      }
+      if (e.koLbBtn) {
+        e.koLbBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          this._openLeaderboardModal({ game: this._activeGameId || 'all', difficulty: this._activeDifficulty || 'all' });
+        });
+      }
+      if (e.vicLbBtn) {
+        e.vicLbBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          this._openLeaderboardModal({ game: this._activeGameId || 'all', difficulty: this._activeDifficulty || 'all' });
+        });
+      }
+      if (e.lbCloseBtn) {
+        e.lbCloseBtn.addEventListener('click', () => e.leaderboardOverlay.classList.add('hidden'));
+      }
+      if (e.lbRefreshBtn) {
+        e.lbRefreshBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          this._loadLeaderboardScores(true);
+        });
+      }
+      if (e.lbSyncBtn) {
+        e.lbSyncBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          this._syncLocalScoresToLeaderboard();
+        });
+      }
+      if (e.lbGameTabs) {
+        e.lbGameTabs.querySelectorAll('[data-lb-game]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            TG.Core.audio.playClick();
+            this._lbGameFilter = btn.getAttribute('data-lb-game') || 'all';
+            this._syncLeaderboardFilterPills();
+            this._renderLeaderboardRows();
+          });
+        });
+      }
+      if (e.lbDiffTabs) {
+        e.lbDiffTabs.querySelectorAll('[data-lb-diff]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            TG.Core.audio.playClick();
+            this._lbDiffFilter = btn.getAttribute('data-lb-diff') || 'all';
+            this._syncLeaderboardFilterPills();
+            this._renderLeaderboardRows();
+          });
+        });
+      }
 
       // Stats & Logs modal
       e.statsBtn.addEventListener('click', () => {
@@ -587,9 +787,200 @@
     }
 
     _closeCarousel() {
+      this._closeBuilder();
       this._carousel.close();
       this._els.carouselOverlay.classList.add('hidden');
       this._applyProfileToUI();
+    }
+
+    _buildBuilderControls() {
+      if (this._builderControlsBuilt) return;
+      this._builderControlsBuilt = true;
+      const e = this._els;
+      const opts = TG.Game.Characters.CUSTOM_OPTIONS;
+
+      const buildChips = (container, items, field) => {
+        if (!container) return;
+        container.textContent = '';
+        items.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'builder-chip';
+          btn.textContent = item.label;
+          btn.setAttribute('data-value', item.id);
+          btn.addEventListener('click', () => {
+            if (!this._builderDraft) return;
+            TG.Core.audio.playClick();
+            this._builderDraft[field] = item.id;
+            this._syncBuilderUI();
+          });
+          container.appendChild(btn);
+        });
+      };
+
+      const buildSwatches = (container, colors, field, labelPrefix) => {
+        if (!container) return;
+        container.textContent = '';
+        colors.forEach((hex, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'builder-swatch';
+          btn.style.backgroundColor = hex;
+          btn.setAttribute('data-value', hex);
+          btn.setAttribute('aria-label', labelPrefix + ' ' + (idx + 1));
+          btn.addEventListener('click', () => {
+            if (!this._builderDraft) return;
+            TG.Core.audio.playKeyHit(idx + 2);
+            this._builderDraft[field] = hex;
+            this._syncBuilderUI();
+          });
+          container.appendChild(btn);
+        });
+      };
+
+      buildChips(e.builderHeadgearRow, opts.headgear, 'headgear');
+      buildChips(e.builderAccessoryRow, opts.accessories, 'accessory');
+      buildSwatches(e.builderHairColors, opts.hairColors, 'hairColor', 'Hair color');
+      buildSwatches(e.builderSkinColors, opts.skinColors, 'skinColor', 'Skin tone');
+      buildSwatches(e.builderEyeColors, opts.eyeColors, 'eyeColor', 'Eye color');
+      buildSwatches(e.builderOutfitColors, opts.outfitColors, 'outfitColor', 'Outfit color');
+      buildSwatches(e.builderPantsColors, opts.pantsColors, 'pantsColor', 'Pants color');
+      buildSwatches(e.builderGloveColors, opts.gloveColors, 'gloveColor', 'Glove color');
+    }
+
+    _setBuilderPose(pose) {
+      this._builderPose = pose || 'victory';
+      const row = this._els.builderPoseRow;
+      if (!row) return;
+      row.querySelectorAll('[data-pose]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-pose') === this._builderPose);
+      });
+    }
+
+    _syncBuilderUI() {
+      const d = this._builderDraft;
+      const e = this._els;
+      if (!d) return;
+      const mark = (container, val) => {
+        if (!container) return;
+        container.querySelectorAll('[data-value]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-value') === val);
+        });
+      };
+      mark(e.builderHeadgearRow, d.headgear);
+      mark(e.builderAccessoryRow, d.accessory);
+      mark(e.builderHairColors, d.hairColor);
+      mark(e.builderSkinColors, d.skinColor);
+      mark(e.builderEyeColors, d.eyeColor);
+      mark(e.builderOutfitColors, d.outfitColor);
+      mark(e.builderPantsColors, d.pantsColor);
+      mark(e.builderGloveColors, d.gloveColor);
+    }
+
+    _openBuilder() {
+      const e = this._els;
+      if (!e.builderOverlay) return;
+      TG.Core.audio.playClick();
+      this._buildBuilderControls();
+      this._builderDraft = Object.assign({}, TG.Game.Characters.getCustomHeroConfig());
+      if (e.builderNameInput) {
+        e.builderNameInput.value = this._builderDraft.name;
+      }
+      this._setBuilderPose('victory');
+      this._syncBuilderUI();
+      e.builderOverlay.classList.remove('hidden');
+      this._builderTime = 0;
+      this._builderLastTs = performance.now();
+      if (this._builderRaf) cancelAnimationFrame(this._builderRaf);
+      this._loopBuilderPreview(this._builderLastTs);
+    }
+
+    _closeBuilder() {
+      const e = this._els;
+      if (this._builderRaf) {
+        cancelAnimationFrame(this._builderRaf);
+        this._builderRaf = null;
+      }
+      if (e.builderOverlay) {
+        e.builderOverlay.classList.add('hidden');
+      }
+    }
+
+    _randomizeBuilder() {
+      if (!this._builderDraft) return;
+      const opts = TG.Game.Characters.CUSTOM_OPTIONS;
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      this._builderDraft.headgear = pick(opts.headgear).id;
+      this._builderDraft.accessory = pick(opts.accessories).id;
+      this._builderDraft.hairColor = pick(opts.hairColors);
+      this._builderDraft.skinColor = pick(opts.skinColors);
+      this._builderDraft.eyeColor = pick(opts.eyeColors);
+      this._builderDraft.outfitColor = pick(opts.outfitColors);
+      this._builderDraft.pantsColor = pick(opts.pantsColors);
+      this._builderDraft.gloveColor = pick(opts.gloveColors);
+      TG.Core.audio.playCarouselSpin();
+      this._syncBuilderUI();
+    }
+
+    _saveBuilder() {
+      if (!this._builderDraft) return;
+      const e = this._els;
+      if (e.builderNameInput) {
+        this._builderDraft.name = e.builderNameInput.value;
+      }
+      TG.Core.storage.setCustomHero(this._builderDraft);
+      TG.Core.storage.setSelectedCharacter('custom');
+      TG.Core.audio.playLevelClear();
+      this._closeBuilder();
+      this._carousel.focusCharacter('custom');
+      this._applyProfileToUI();
+    }
+
+    _loopBuilderPreview(ts) {
+      const canvas = this._els.builderCanvas;
+      if (!canvas || !this._els.builderOverlay || this._els.builderOverlay.classList.contains('hidden')) {
+        this._builderRaf = null;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (ts - this._builderLastTs) / 1000));
+      this._builderLastTs = ts;
+      this._builderTime += dt;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = 230;
+      const cssH = 230;
+      if (canvas.width !== Math.round(cssW * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      // Glowing turntable pedestal under the live Custom Hero preview
+      const draft = this._builderDraft || TG.Game.Characters.DEFAULT_CUSTOM_HERO;
+      const cx = cssW / 2;
+      const baseY = 186;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.strokeStyle = draft.outfitColor || '#8b5cf6';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + 6, 72, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const jumpLift = this._builderPose === 'jump'
+        ? Math.abs(Math.sin(this._builderTime * 5)) * 22
+        : 0;
+      TG.Game.Sprites.drawHero(ctx, 'custom', cx, baseY - jumpLift, {
+        scale: 5.5,
+        pose: this._builderPose,
+        time: this._builderTime,
+        facing: 1,
+        customHero: draft
+      });
+
+      this._builderRaf = requestAnimationFrame((nextTs) => this._loopBuilderPreview(nextTs));
     }
 
     _triggerIconEasterEgg() {
@@ -645,7 +1036,7 @@
         prof.selectedCharacter = 'sir_harrington';
         TG.Core.storage.save();
       }
-      const char = TG.Game.Characters.getById(prof.selectedCharacter);
+      const char = TG.Game.Characters.getById(prof.selectedCharacter, prof);
       const e = this._els;
 
       TG.Core.audio.applySettings(prof.settings);
@@ -663,7 +1054,7 @@
       this._keyboardHint.setVisible(prof.settings.showKeyboardHint);
 
       e.hubHeroName.textContent = char.name;
-      e.hubHeroOutfit.textContent = char.outfit;
+      if (e.hubHeroOutfit) e.hubHeroOutfit.textContent = char.outfit;
       e.statBestWpm.textContent = String(prof.lifetime.bestWpm);
       e.statTotalWords.textContent = String(prof.lifetime.totalWords);
       e.statAchievements.textContent = prof.achievements.length + '/' + TG.Core.StorageManager.ACHIEVEMENTS.length;
@@ -671,6 +1062,12 @@
       e.bestPlatformer.textContent = this._formatGameBest(prof, 'platformer', ['easy', 'hard'], 20);
       e.bestDungeon.textContent = this._formatGameBest(prof, 'dungeon', ['easy', 'hard'], 20);
       e.bestFighter.textContent = this._formatGameBest(prof, 'fighter', ['easy', 'hard', 'ultra'], 20);
+      if (e.bestShooter) {
+        e.bestShooter.textContent = this._formatGameBest(prof, 'shooter', ['easy', 'hard', 'ultra'], 20);
+      }
+      if (e.bestDash) {
+        e.bestDash.textContent = this._formatGameBest(prof, 'dash', ['easy', 'ultra', 'godly'], 1);
+      }
 
       this._renderGamePreviews(prof.selectedCharacter);
     }
@@ -800,6 +1197,8 @@
       this._drawPlatformerPreview(this._els.previewPlatformer, charId);
       this._drawDungeonPreview(this._els.previewDungeon, charId);
       this._drawFighterPreview(this._els.previewFighter, charId);
+      this._drawShooterPreview(this._els.previewShooter, charId);
+      this._drawDashPreview(this._els.previewDash, charId);
     }
 
     _prepPreviewCanvas(canvas) {
@@ -1092,6 +1491,134 @@
       ctx.fillRect(sx - 3, sy - 3, 6, 6);
     }
 
+    _drawShooterPreview(canvas, charId) {
+      const prep = this._prepPreviewCanvas(canvas);
+      if (!prep) return;
+      const { ctx, W, H } = prep;
+
+      // Deep cosmic space gradient + nebula glow
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, '#040717');
+      sky.addColorStop(0.55, '#0b102c');
+      sky.addColorStop(1, '#1a0b3a');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      const neb = ctx.createRadialGradient(240, 88, 12, 240, 88, 120);
+      neb.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+      neb.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = neb;
+      ctx.fillRect(0, 0, W, H);
+
+      // Crisp stars + ringed planet
+      ctx.fillStyle = '#e2e8f0';
+      for (let i = 0; i < 24; i++) {
+        ctx.fillRect((i * 53 + 11) % W, (i * 29 + 7) % (H - 12), 2, 2);
+      }
+      ctx.fillStyle = '#312e81';
+      ctx.beginPath();
+      ctx.arc(215, 44, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.5)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(215, 45, 32, 6, -0.2, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Twin plasma laser bolts streaking from hero starfighter to alien ship!
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(116, 78);
+      ctx.lineTo(234, 82);
+      ctx.moveTo(116, 108);
+      ctx.lineTo(234, 102);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Hero piloting their Starfighter + Alien Saucer!
+      TG.Game.SpaceStarfighter.drawPlayerStarfighter(ctx, 88, 94, {
+        characterId: charId,
+        time: 0.4,
+        scale: 0.62
+      });
+      TG.Game.SpaceStarfighter.drawEnemyShip(ctx, 266, 92, {
+        shipClass: 'interceptor',
+        time: 0.4,
+        scale: 0.68,
+        hurtFlash: false
+      });
+
+      // Laser impact flash on alien ship
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(228, 86, 12, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(231, 89, 6, 6);
+    }
+
+    _drawDashPreview(canvas, charId) {
+      const prep = this._prepPreviewCanvas(canvas);
+      if (!prep) return;
+      const { ctx, W, H } = prep;
+      const floorY = 136;
+
+      // Iconic Geometry Dash neon grid background
+      const bg = ctx.createLinearGradient(0, 0, 0, floorY);
+      bg.addColorStop(0, '#081236');
+      bg.addColorStop(1, '#26115c');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, floorY);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+      ctx.lineWidth = 1.5;
+      for (let gx = 0; gx < W; gx += 34) {
+        for (let gy = 0; gy < floorY; gy += 34) {
+          ctx.strokeRect(gx + 2, gy + 2, 30, 30);
+        }
+      }
+
+      // Neon floor + glowing cyan line
+      ctx.fillStyle = '#0c1847';
+      ctx.fillRect(0, floorY, W, H - floorY);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0, floorY - 2, W, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, floorY - 1, W, 1.5);
+
+      // Glowing Neon Transformation Portal on the left
+      TG.Game.GeometryDashGame.drawNeonPortal(ctx, 56, floorY - 46, {
+        time: 0.6,
+        height: 88,
+        width: 32,
+        outerColor: '#38bdf8',
+        innerColor: '#e879f9'
+      });
+
+      // Neon spikes & block ahead
+      const spikes = [176, 206, 286];
+      for (let i = 0; i < spikes.length; i++) {
+        const sx = spikes[i];
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(sx, floorY - 30);
+        ctx.lineTo(sx - 13, floorY);
+        ctx.lineTo(sx + 13, floorY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Hero-themed Geometry Dash Cube flipping mid-air over the spikes!
+      TG.Game.GeometryDashGame.drawHeroCube(ctx, charId, 178, floorY - 62, {
+        size: 36,
+        rot: 0.45,
+        time: 0.6
+      });
+    }
+
     _formatGameBest(prof, gameId, diffs, maxLvl) {
       let highest = 0;
       let clears = 0;
@@ -1311,6 +1838,26 @@
       }
 
       const prof = TG.Core.storage.getActiveProfile();
+
+      // GODLY MODE RULE: Only regular Monkey D. Luffy can enter Geometry Dash Godly mode!
+      if (gameId === 'dash' && difficulty === 'godly' && prof.selectedCharacter !== 'luffy') {
+        const e = this._els;
+        const luffyUnlocked = TG.Game.Characters.isUnlocked('luffy', prof);
+        if (e.godlyLockMsg) {
+          e.godlyLockMsg.textContent = luffyUnlocked
+            ? 'Only regular Monkey D. Luffy can challenge Black Nika in Godly Mode! Equip Luffy now to jump in!'
+            : 'Only regular Monkey D. Luffy can play Godly Mode! Beat all levels of any 1 game to unlock Luffy first!';
+        }
+        if (e.godlyEquipLuffyBtn) {
+          e.godlyEquipLuffyBtn.classList.toggle('hidden', !luffyUnlocked);
+        }
+        if (e.godlyLockOverlay) {
+          e.godlyLockOverlay.classList.remove('hidden');
+        }
+        TG.Core.audio.playStumble();
+        return;
+      }
+
       this._activeGameId = gameId;
       this._activeDifficulty = difficulty;
       this._paused = false;
@@ -1328,6 +1875,10 @@
         this._activeGame = new TG.Game.VolcanoPlatformer(commonOpts);
       } else if (gameId === 'dungeon') {
         this._activeGame = new TG.Game.PyramidDungeonCrawl(commonOpts);
+      } else if (gameId === 'shooter') {
+        this._activeGame = new TG.Game.SpaceStarfighter(commonOpts);
+      } else if (gameId === 'dash') {
+        this._activeGame = new TG.Game.GeometryDashGame(commonOpts);
       } else {
         this._activeGame = new TG.Game.StreetAlienFighter(commonOpts);
       }
@@ -1468,14 +2019,29 @@
       e.wordPanel.classList.toggle('is-urgent', Boolean(hud.bannerUrgent));
       this._keyboardHint.highlight(hud.nextChar);
 
-      // Only rebuild letter tiles when word or charIndex changes
+      // Only rebuild letter tiles when word or charIndex changes (with sliding window for long Godly paragraphs!)
       if (hud.word !== this._lastRenderedWord || hud.charIndex !== this._lastRenderedCharIdx) {
         this._lastRenderedWord = hud.word;
         this._lastRenderedCharIdx = hud.charIndex;
         const isSentence = hud.word.length > 18 || hud.word.includes(' ');
         e.wordLetters.classList.toggle('is-sentence', isSentence);
         e.wordLetters.textContent = '';
-        for (let i = 0; i < hud.word.length; i++) {
+
+        const maxWindow = 64;
+        let winStart = 0;
+        let winEnd = hud.word.length;
+        if (hud.word.length > maxWindow) {
+          winStart = Math.max(0, Math.min(hud.word.length - maxWindow, hud.charIndex - 14));
+          winEnd = Math.min(hud.word.length, winStart + maxWindow);
+        }
+
+        if (winStart > 0) {
+          const pre = document.createElement('span');
+          pre.className = 'wl-ellipsis';
+          pre.textContent = '…';
+          e.wordLetters.appendChild(pre);
+        }
+        for (let i = winStart; i < winEnd; i++) {
           const ch = hud.word[i];
           const span = document.createElement('span');
           span.className = 'wl-char' + (ch === ' ' ? ' wl-space' : '');
@@ -1483,6 +2049,12 @@
           else if (i === hud.charIndex) span.classList.add('is-current');
           span.textContent = ch === ' ' ? '\u2423' : ch.toUpperCase();
           e.wordLetters.appendChild(span);
+        }
+        if (winEnd < hud.word.length) {
+          const post = document.createElement('span');
+          post.className = 'wl-ellipsis';
+          post.textContent = '…';
+          e.wordLetters.appendChild(post);
         }
       }
     }
@@ -1504,13 +2076,20 @@
         let winLine = 'You conquered ' + GAME_TITLES[summary.gameId] + '!';
         if (summary.gameId === 'platformer') winLine = 'You escaped the Volcano through the Stone Doorway!';
         if (summary.gameId === 'dungeon') winLine = 'You claimed the Pharaoh\'s Golden Treasure Chest!';
-        if (summary.gameId === 'fighter') winLine = 'You knocked out the Level 20 Giant Alien Boss!';
+        if (summary.gameId === 'shooter') winLine = 'You destroyed the Level 20 Giant Alien Mothership!';
+        if (summary.gameId === 'dash') {
+          winLine = summary.difficulty === 'godly'
+            ? 'LEGENDARY! You survived Black Nika and conquered GODLY Geometry Dash!'
+            : (summary.difficulty === 'easy' ? 'You conquered EASY Geometry Dash!' : 'You conquered ULTRA Geometry Dash!');
+        }
+        if (summary.gameId === 'fighter') winLine = 'You knocked out the Level ' + summary.maxLevel + ' Giant Alien Boss!';
 
         e.victorySub.textContent = winLine + heroText + achText;
         e.vicLevel.textContent = summary.levelReached + '/' + summary.maxLevel;
         e.vicWpm.textContent = summary.wpm + ' WPM';
         e.vicAcc.textContent = summary.accuracy + '%';
         e.victoryOverlay.classList.remove('hidden');
+        this._submitRunToLeaderboard(summary, e.vicLbStatus);
       } else {
         e.koSub.textContent =
           GAME_TITLES[summary.gameId] + ' (' + summary.difficulty.toUpperCase() + ')' + achText;
@@ -1518,6 +2097,253 @@
         e.koWpm.textContent = summary.wpm + ' WPM';
         e.koAcc.textContent = summary.accuracy + '%';
         e.koOverlay.classList.remove('hidden');
+        this._submitRunToLeaderboard(summary, e.koLbStatus);
+      }
+    }
+
+    _submitRunToLeaderboard(summary, statusEl) {
+      if (!statusEl) return;
+      statusEl.className = 'lb-submit-status';
+      if (!TG.Core.leaderboard) {
+        statusEl.textContent = '';
+        return;
+      }
+      if ((Number(summary.correctKeys) || 0) < 3) {
+        statusEl.textContent = 'Type at least 3 letters to post to the Global Leaderboard.';
+        return;
+      }
+      const prof = TG.Core.storage.getActiveProfile();
+      const heroObj = TG.Game.Characters.getById(summary.characterId, prof);
+      const tag = TG.Core.LeaderboardUtil.getPlayerTag(prof.playerId);
+      statusEl.textContent = 'Uploading score for ' + prof.name + ' ' + tag + '...';
+
+      TG.Core.leaderboard
+        .submitScore({
+          profile: prof,
+          summary,
+          heroName: heroObj ? heroObj.name : summary.characterId
+        })
+        .then((res) => {
+          if (res && res.ok) {
+            statusEl.classList.add('is-success');
+            if (res.inserted || res.updated) {
+              statusEl.textContent = 'New Personal Best posted to the Global Leaderboard!';
+            } else {
+              statusEl.textContent = 'Synced! Your existing Leaderboard personal best is already higher.';
+            }
+          } else if (res && res.offline) {
+            statusEl.classList.add('is-offline');
+            statusEl.textContent = 'Saved locally (Offline — Leaderboard syncs when online).';
+          } else {
+            statusEl.classList.add('is-offline');
+            statusEl.textContent = 'Saved locally (Leaderboard note: ' + ((res && res.reason) || 'not uploaded') + ').';
+          }
+        })
+        .catch(() => {
+          statusEl.classList.add('is-offline');
+          statusEl.textContent = 'Saved locally (Leaderboard unreachable right now).';
+        });
+    }
+
+    _syncLeaderboardFilterPills() {
+      const e = this._els;
+      if (e.lbGameTabs) {
+        e.lbGameTabs.querySelectorAll('[data-lb-game]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-lb-game') === this._lbGameFilter);
+        });
+      }
+      if (e.lbDiffTabs) {
+        e.lbDiffTabs.querySelectorAll('[data-lb-diff]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-lb-diff') === this._lbDiffFilter);
+        });
+      }
+    }
+
+    _openLeaderboardModal(opts) {
+      const e = this._els;
+      if (!e.leaderboardOverlay) return;
+      const o = opts || {};
+      this._lbGameFilter = o.game || 'all';
+      this._lbDiffFilter = o.difficulty || 'all';
+      this._syncLeaderboardFilterPills();
+
+      const active = TG.Core.storage.getActiveProfile();
+      const tag = TG.Core.LeaderboardUtil.getPlayerTag(active.playerId);
+      if (e.lbPlayerTagInfo) {
+        e.lbPlayerTagInfo.textContent =
+          'Your Unique ID: ' + active.name + ' ' + tag + ' • Your best run per game & mode uploads automatically!';
+      }
+
+      e.leaderboardOverlay.classList.remove('hidden');
+      this._loadLeaderboardScores(false);
+    }
+
+    _syncLocalScoresToLeaderboard() {
+      const e = this._els;
+      if (!TG.Core.leaderboard || !e.lbSyncBtn) return;
+      const prof = TG.Core.storage.getActiveProfile();
+      const tag = TG.Core.LeaderboardUtil.getPlayerTag(prof.playerId);
+      e.lbSyncBtn.disabled = true;
+      e.lbSyncBtn.textContent = 'Syncing...';
+      if (e.lbPlayerTagInfo) {
+        e.lbPlayerTagInfo.textContent = 'Syncing saved local best scores for ' + prof.name + ' ' + tag + '...';
+      }
+      TG.Core.leaderboard
+        .syncLocalProfileScores(prof)
+        .then((res) => {
+          e.lbSyncBtn.disabled = false;
+          e.lbSyncBtn.textContent = 'Sync Local Bests';
+          if (e.lbPlayerTagInfo) {
+            if (res && res.offline) {
+              e.lbPlayerTagInfo.textContent = 'Offline right now — could not reach Global Leaderboard.';
+            } else if (res && res.synced > 0) {
+              e.lbPlayerTagInfo.textContent =
+                'Uploaded ' + res.synced + ' local personal best(s) for ' + prof.name + ' ' + tag + '!';
+            } else {
+              e.lbPlayerTagInfo.textContent =
+                'All saved local best scores for ' + prof.name + ' ' + tag + ' are already up to date!';
+            }
+          }
+          this._loadLeaderboardScores(true);
+        })
+        .catch(() => {
+          e.lbSyncBtn.disabled = false;
+          e.lbSyncBtn.textContent = 'Sync Local Bests';
+          if (e.lbPlayerTagInfo) {
+            e.lbPlayerTagInfo.textContent = 'Could not sync right now — please try again.';
+          }
+        });
+    }
+
+    _loadLeaderboardScores(forceRefresh) {
+      const e = this._els;
+      if (!e.lbBody || !TG.Core.leaderboard) return;
+
+      if (e.lbSourceBadge) {
+        e.lbSourceBadge.className = 'lb-status-badge is-loading';
+        e.lbSourceBadge.textContent = 'LOADING...';
+      }
+      e.lbBody.textContent = '';
+      const loadingTr = document.createElement('tr');
+      const loadingTd = document.createElement('td');
+      loadingTd.colSpan = 8;
+      loadingTd.textContent = 'Loading Global Leaderboard...';
+      loadingTr.appendChild(loadingTd);
+      e.lbBody.appendChild(loadingTr);
+
+      TG.Core.leaderboard
+        .fetchScores({ forceRefresh: Boolean(forceRefresh) })
+        .then((res) => {
+          this._lbScores = (res && Array.isArray(res.scores)) ? res.scores : [];
+          this._lbSource = (res && res.source) || 'offline';
+          if (e.lbSourceBadge) {
+            if (this._lbSource === 'online') {
+              e.lbSourceBadge.className = 'lb-status-badge is-online';
+              e.lbSourceBadge.textContent = 'LIVE ONLINE';
+            } else {
+              e.lbSourceBadge.className = 'lb-status-badge is-offline';
+              e.lbSourceBadge.textContent = 'OFFLINE LOCAL';
+            }
+          }
+          this._renderLeaderboardRows();
+        })
+        .catch(() => {
+          this._lbScores = TG.Core.LeaderboardUtil.buildLocalFallbackScores(TG.Core.storage.getProfiles());
+          this._lbSource = 'offline';
+          if (e.lbSourceBadge) {
+            e.lbSourceBadge.className = 'lb-status-badge is-offline';
+            e.lbSourceBadge.textContent = 'OFFLINE LOCAL';
+          }
+          this._renderLeaderboardRows();
+        });
+    }
+
+    _renderLeaderboardRows() {
+      const e = this._els;
+      if (!e.lbBody || !TG.Core.leaderboard) return;
+
+      const active = TG.Core.storage.getActiveProfile();
+      const top = TG.Core.leaderboard.filterAndRank(this._lbScores, {
+        game: this._lbGameFilter,
+        difficulty: this._lbDiffFilter,
+        limit: 10
+      });
+
+      e.lbBody.textContent = '';
+      if (top.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 8;
+        td.textContent = 'No scores posted for this filter yet — play a game to claim #1!';
+        tr.appendChild(td);
+        e.lbBody.appendChild(tr);
+        return;
+      }
+
+      for (let i = 0; i < top.length; i++) {
+        const s = top[i];
+        const isMe = s.playerId === active.playerId;
+        const tr = document.createElement('tr');
+        if (isMe) tr.className = 'lb-row-me';
+
+        // Rank badge
+        const tdRank = document.createElement('td');
+        const rankBadge = document.createElement('span');
+        rankBadge.className = 'lb-rank-badge' + (i < 3 ? ' lb-rank-' + (i + 1) : '');
+        rankBadge.textContent = String(i + 1);
+        tdRank.appendChild(rankBadge);
+        tr.appendChild(tdRank);
+
+        // Player Name + Unique Tag (+ YOU pill)
+        const tdPlayer = document.createElement('td');
+        const nameStrong = document.createElement('strong');
+        nameStrong.textContent = s.name;
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'lb-tag';
+        tagSpan.textContent = s.tag || TG.Core.LeaderboardUtil.getPlayerTag(s.playerId);
+        tdPlayer.appendChild(nameStrong);
+        tdPlayer.appendChild(tagSpan);
+        if (isMe) {
+          const youPill = document.createElement('span');
+          youPill.className = 'lb-you-pill';
+          youPill.textContent = 'YOU';
+          tdPlayer.appendChild(youPill);
+        }
+        tr.appendChild(tdPlayer);
+
+        // Game
+        const tdGame = document.createElement('td');
+        tdGame.textContent = GAME_SHORT_TITLES[s.game] || s.game;
+        tr.appendChild(tdGame);
+
+        // Mode
+        const tdDiff = document.createElement('td');
+        tdDiff.textContent = s.difficulty.toUpperCase();
+        tr.appendChild(tdDiff);
+
+        // Hero
+        const tdHero = document.createElement('td');
+        tdHero.textContent = s.hero;
+        tr.appendChild(tdHero);
+
+        // Result
+        const tdRes = document.createElement('td');
+        const maxLvl = s.game === 'dash' ? 1 : (s.game === 'shooter' ? 20 : (s.difficulty === 'hard' ? 5 : 20));
+        tdRes.className = s.victory ? 'lb-win-tag' : 'lb-ko-tag';
+        tdRes.textContent = s.victory ? 'CLEARED' : ('Lvl ' + s.level + '/' + maxLvl);
+        tr.appendChild(tdRes);
+
+        // WPM
+        const tdWpm = document.createElement('td');
+        tdWpm.textContent = s.wpm + ' WPM';
+        tr.appendChild(tdWpm);
+
+        // Accuracy
+        const tdAcc = document.createElement('td');
+        tdAcc.textContent = s.accuracy + '%';
+        tr.appendChild(tdAcc);
+
+        e.lbBody.appendChild(tr);
       }
     }
 
@@ -1538,13 +2364,14 @@
 
         const left = document.createElement('div');
         const strong = document.createElement('strong');
-        strong.textContent = p.name + (p.id === active.id ? ' (Active)' : '');
+        const pTag = TG.Core.LeaderboardUtil ? (' ' + TG.Core.LeaderboardUtil.getPlayerTag(p.playerId)) : '';
+        strong.textContent = p.name + pTag + (p.id === active.id ? ' (Active)' : '');
         const meta = document.createElement('div');
         meta.style.fontSize = '0.78rem';
         meta.style.color = '#94a3b8';
         meta.textContent =
           'Best ' + p.lifetime.bestWpm + ' WPM • ' + p.lifetime.totalWords + ' words • Hero: ' +
-          TG.Game.Characters.getById(p.selectedCharacter).name;
+          TG.Game.Characters.getById(p.selectedCharacter, p).name;
         left.appendChild(strong);
         left.appendChild(meta);
 
@@ -2032,6 +2859,98 @@
         ctx.lineTo(W, H);
         ctx.closePath();
         ctx.fill();
+      } else if (scene === 'shooter') {
+        // --- SCENIC DEEP SPACE STARFIELD, NEBULA, RINGED PLANET & ALIEN FLEET! ---
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#030616');
+        sky.addColorStop(0.55, '#0b1030');
+        sky.addColorStop(1, '#1a0b3c');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        const neb1 = ctx.createRadialGradient(170, 120, 14, 170, 120, 190);
+        neb1.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
+        neb1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = neb1;
+        ctx.fillRect(0, 0, W, H);
+
+        const neb2 = ctx.createRadialGradient(470, 210, 14, 470, 210, 200);
+        neb2.addColorStop(0, 'rgba(168, 85, 247, 0.35)');
+        neb2.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = neb2;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = '#e2e8f0';
+        for (let s = 0; s < 64; s++) {
+          ctx.fillRect((s * 83 + 17) % W, (s * 41 + 11) % H, s % 4 === 0 ? 3 : 2, s % 4 === 0 ? 3 : 2);
+        }
+
+        // Giant ringed sci-fi planet
+        ctx.fillStyle = '#312e81';
+        ctx.beginPath();
+        ctx.arc(465, 118, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4f46e5';
+        ctx.beginPath();
+        ctx.arc(455, 108, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.6)';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.ellipse(465, 120, 84, 16, -0.22, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Streaking laser beams across space
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(110, 230);
+        ctx.lineTo(310, 196);
+        ctx.moveTo(130, 252);
+        ctx.lineTo(330, 218);
+        ctx.stroke();
+      } else if (scene === 'dash') {
+        // --- SCENIC NEON GEOMETRY DASH GRID, SPIKES & SWIRLING PORTAL! ---
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#070e2e');
+        sky.addColorStop(0.55, '#1e1154');
+        sky.addColorStop(1, '#3b0764');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
+        ctx.lineWidth = 2;
+        for (let gx = 0; gx < W; gx += 48) {
+          for (let gy = 0; gy < H; gy += 48) {
+            ctx.strokeRect(gx + 3, gy + 3, 42, 42);
+          }
+        }
+        ctx.fillStyle = '#0c1644';
+        ctx.fillRect(0, 290, W, H - 290);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(0, 288, W, 5);
+
+        TG.Game.GeometryDashGame.drawNeonPortal(ctx, 485, 224, {
+          time: 0.7,
+          height: 120,
+          width: 44,
+          outerColor: '#e879f9',
+          innerColor: '#38bdf8'
+        });
+
+        for (let s = 0; s < 4; s++) {
+          const sx = 170 + s * 68;
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.moveTo(sx, 246);
+          ctx.lineTo(sx - 18, 288);
+          ctx.lineTo(sx + 18, 288);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
       } else {
         // --- SCENIC NIGHT CITY WITH HOVERING ALIEN SPACESHIP (UFO) & TRACTOR BEAM! ---
         const sky = ctx.createLinearGradient(0, 0, 0, H);

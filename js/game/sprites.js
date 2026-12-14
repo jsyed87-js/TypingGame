@@ -31,6 +31,22 @@
   }
 
   /**
+   * Shift a #rrggbb hex color darker (negative) or lighter (positive) for crisp 16-bit shading.
+   * @param {string} hex
+   * @param {number} delta -255..255
+   * @returns {string}
+   */
+  function shadeHex(hex, delta) {
+    const m = /^#([0-9a-fA-F]{6})$/.exec(String(hex || ''));
+    if (!m) return '#64748b';
+    const n = parseInt(m[1], 16);
+    const r = TG.Util.clamp(((n >> 16) & 255) + delta, 0, 255);
+    const g = TG.Util.clamp(((n >> 8) & 255) + delta, 0, 255);
+    const b = TG.Util.clamp((n & 255) + delta, 0, 255);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  /**
    * Draw any of the 3 playable heroes in 16-bit retro pixel style ("not too pixel").
    *
    * @param {CanvasRenderingContext2D} ctx
@@ -56,6 +72,7 @@
     const hideFrontArm = Boolean(o.hideFrontArm);
     const hideFrontLeg = Boolean(o.hideFrontLeg);
     const silhouette = Boolean(o.silhouette);
+    const customHero = o.customHero || null;
 
     // Mystery locked silhouette mode: render hero cleanly onto an offscreen canvas & tint dark midnight!
     if (silhouette && typeof document !== 'undefined') {
@@ -71,7 +88,9 @@
       octx.fillRect(0, 0, padW, padH);
 
       ctx.save();
-      ctx.shadowColor = charId === 'luffy_g5' ? 'rgba(168, 85, 247, 0.75)' : 'rgba(250, 204, 21, 0.55)';
+      ctx.shadowColor = charId === 'black_nika'
+        ? 'rgba(239, 68, 68, 0.85)'
+        : (charId === 'luffy_g5' ? 'rgba(168, 85, 247, 0.75)' : 'rgba(250, 204, 21, 0.55)');
       ctx.shadowBlur = 10;
       ctx.drawImage(off, Math.round(x - padW / 2), Math.round(y - (padH - Math.ceil(3 * u))));
       ctx.restore();
@@ -87,7 +106,7 @@
       ctx.save();
       ctx.translate(0, -3 * u);
       ctx.rotate(-Math.PI / 2);
-      _drawHeroBody(ctx, charId, 0, 6 * u, u, 'hurt', time, punchHand);
+      _drawHeroBody(ctx, charId, 0, 6 * u, u, 'hurt', time, punchHand, false, false, customHero);
       ctx.restore();
 
       // Spinning KO stars above head
@@ -124,14 +143,14 @@
       bobY = -Math.abs(Math.sin(time * 7)) * 2.4 * u;
     }
 
-    _drawHeroBody(ctx, charId, 0, bobY, u, pose, time, punchHand, hideFrontArm, hideFrontLeg);
+    _drawHeroBody(ctx, charId, 0, bobY, u, pose, time, punchHand, hideFrontArm, hideFrontLeg, customHero);
     ctx.restore();
   }
 
   /**
    * Internal pixel-art builder for each hero costume.
    */
-  function _drawHeroBody(ctx, charId, ox, oy, u, pose, time, punchHand, hideFrontArm, hideFrontLeg) {
+  function _drawHeroBody(ctx, charId, ox, oy, u, pose, time, punchHand, hideFrontArm, hideFrontLeg, customHeroOpt) {
     const isRun = pose === 'run';
     const isJump = pose === 'jump';
     const isPunch = pose === 'punch';
@@ -460,6 +479,529 @@
       return;
     }
 
+    if (charId === 'black_nika') {
+      // --- BLACK NIKA (MANGA SHADOW SUN GOD: BLACK FUR, TAIL, X-SCAR, CLOUD SCARF, WHITE HAIR COVERING EYES & SHARP FANGS!) ---
+      const leftLegY = isJump ? -5.6 : -5;
+      const rightLegY = isJump ? -4.4 : -5;
+      const cloudBob = Math.sin(time * 7) * 1.1;
+      const tailWag = Math.sin(time * 9) * 1.4;
+
+      // Dark crimson-black shadow aura
+      ctx.fillStyle = 'rgba(220, 38, 38, ' + (0.18 + Math.sin(time * 8) * 0.08).toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.ellipse(ox, oy - 12 * u, 10.2 * u, 13.2 * u, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Animated black furry tail curling behind him!
+      px(ctx, ox, oy, u, -8.2, -7.2 + tailWag * 0.25, 3.8, 1.8, '#09090b');
+      px(ctx, ox, oy, u, -10.8, -8.8 + tailWag * 0.55, 3.2, 2.2, '#18181b');
+      px(ctx, ox, oy, u, -11.4, -11.2 + tailWag * 0.85, 2.6, 2.8, '#09090b');
+      px(ctx, ox, oy, u, -9.8, -12.6 + tailWag, 2.4, 1.8, '#27272a');
+
+      // Floating shadowy-white Hagoromo cloud scarf
+      px(ctx, ox, oy, u, -9.0, -16.6 + cloudBob * 0.5, 4.4, 2.8, '#cbd5e1');
+      px(ctx, ox, oy, u, -10.0, -14.2 + cloudBob * 0.4, 3.4, 2.8, '#475569');
+      px(ctx, ox, oy, u, -8.2, -18.2 + cloudBob * 0.6, 5.0, 2.0, '#f8fafc');
+      px(ctx, ox, oy, u, 4.6, -16.6 - cloudBob * 0.5, 4.4, 2.8, '#cbd5e1');
+      px(ctx, ox, oy, u, 6.4, -14.2 - cloudBob * 0.4, 3.4, 2.8, '#475569');
+      px(ctx, ox, oy, u, 3.2, -18.2 - cloudBob * 0.6, 5.0, 2.0, '#f8fafc');
+
+      // Dark tattered shorts + black furred legs & clawed feet (lifts whole front leg on whip kick!)
+      px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY, 3.4, 2.6, '#27272a');
+      px(ctx, ox, oy, u, -3.9 - stride * 0.8, leftLegY + 2.5, 2.4, 1.8, '#09090b');
+      px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 4.1, 3.6, 1.0, '#18181b');
+      if (hideFrontLeg || isKick) {
+        px(ctx, ox, oy, u, 1.0, -7.2, 3.8, 2.8, '#27272a');
+        px(ctx, ox, oy, u, 4.1, -7.2, 0.9, 2.8, '#52525b');
+        if (!hideFrontLeg) {
+          px(ctx, ox, oy, u, 5.0, -6.9, 11.6, 2.4, '#09090b');
+          px(ctx, ox, oy, u, 16.0, -7.9, 4.0, 4.2, '#dc2626');
+        }
+      } else {
+        px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY, 3.4, 2.6, '#3f3f46');
+        px(ctx, ox, oy, u, 1.5 + stride * 0.8, rightLegY + 2.5, 2.4, 1.8, '#09090b');
+        px(ctx, ox, oy, u, 1.1 + stride * 0.8, rightLegY + 4.1, 3.6, 1.0, '#18181b');
+      }
+
+      // Black furry torso + shaggy shoulder fur tufts + ICONIC X CHEST SCAR + crimson sash!
+      px(ctx, ox, oy, u, -5.0, -13.2, 10.0, 8.4, '#09090b');
+      px(ctx, ox, oy, u, -5.4, -12.6, 1.4, 2.6, '#18181b'); // Shaggy fur tuft L
+      px(ctx, ox, oy, u, 4.0, -12.6, 1.4, 2.6, '#27272a');  // Shaggy fur tuft R
+      px(ctx, ox, oy, u, -3.2, -12.6, 6.4, 6.2, '#18181b'); // Chest fur highlight
+      // Iconic X-shaped chest scar standing out boldly on the black fur!
+      px(ctx, ox, oy, u, -1.8, -12.0, 1.1, 1.1, '#ef4444');
+      px(ctx, ox, oy, u, 0.8, -12.0, 1.1, 1.1, '#ef4444');
+      px(ctx, ox, oy, u, -0.5, -10.8, 1.2, 1.2, '#fca5a5');
+      px(ctx, ox, oy, u, -1.8, -9.6, 1.1, 1.1, '#ef4444');
+      px(ctx, ox, oy, u, 0.8, -9.6, 1.1, 1.1, '#ef4444');
+      // Dark crimson waist sash
+      px(ctx, ox, oy, u, -5.0, -7.2, 10.0, 2.2, '#991b1b');
+      px(ctx, ox, oy, u, -5.0, -6.0, 10.0, 0.8, '#ef4444');
+
+      // Back black-furred arm
+      const backArmY = armsUp ? -17.2 : -12;
+      px(ctx, ox, oy, u, -7.2, backArmY, 2.6, 5.8, '#09090b');
+      px(ctx, ox, oy, u, -7.2, backArmY + (armsUp ? -1.4 : 4.4), 2.6, 1.6, '#27272a');
+
+      // Head: Black fur face + SHARP WHITE FANGS grin + WILD WHITE HAIR COVERING HIS EYES!
+      px(ctx, ox, oy, u, -4.4, -19.8, 8.8, 7.2, '#09090b');
+      px(ctx, ox, oy, u, -4.8, -17.6, 1.0, 2.2, '#18181b'); // Cheek fur tuft
+      // Wicked wide grin with SHARP WHITE FANGS!
+      px(ctx, ox, oy, u, -1.4, -15.4, 5.4, 2.2, '#7f1d1d'); // Open dark crimson mouth
+      px(ctx, ox, oy, u, -1.0, -15.4, 1.0, 1.5, '#ffffff'); // Left upper fang!
+      px(ctx, ox, oy, u, 0.7, -15.4, 0.9, 1.0, '#ffffff');  // Center tooth
+      px(ctx, ox, oy, u, 2.4, -15.4, 1.0, 1.5, '#ffffff');  // Right upper fang!
+      px(ctx, ox, oy, u, -0.3, -14.1, 0.9, 0.9, '#ffffff'); // Lower fang L
+      px(ctx, ox, oy, u, 1.7, -14.1, 0.9, 0.9, '#ffffff');  // Lower fang R
+
+      // WILD WHITE HAIR COVERING HIS EYES (thick white bangs hanging right down over the eye line!)
+      const flameWave = Math.sin(time * 11) * 0.6;
+      px(ctx, ox, oy, u, -5.8, -22.2, 11.6, 3.4, '#f8fafc');
+      px(ctx, ox, oy, u, -6.2, -20.4, 2.4, 4.2, '#e2e8f0');
+      px(ctx, ox, oy, u, 3.8, -20.4, 2.4, 4.0, '#e2e8f0');
+      // Wild top white flame spikes
+      px(ctx, ox, oy, u, -4.8 + flameWave * 0.4, -24.8, 3.0, 3.0, '#ffffff');
+      px(ctx, ox, oy, u, -1.5 - flameWave * 0.3, -26.4, 3.4, 4.6, '#ffffff');
+      px(ctx, ox, oy, u, 2.2 + flameWave * 0.4, -24.6, 2.8, 2.8, '#ffffff');
+      // Heavy white bangs draped DOWN across his eyes!
+      px(ctx, ox, oy, u, -4.4, -19.2, 9.0, 2.6, '#ffffff');
+      px(ctx, ox, oy, u, -3.6, -17.0, 2.0, 1.5, '#f1f5f9'); // Left bang tip covering eye
+      px(ctx, ox, oy, u, -0.8, -17.0, 2.2, 1.8, '#ffffff'); // Center bang tip
+      px(ctx, ox, oy, u, 2.0, -17.0, 2.2, 1.5, '#f1f5f9');  // Right bang tip covering eye
+      // Subtle eerie crimson eye-glint peeking beneath the white bangs!
+      px(ctx, ox, oy, u, 0.8, -16.4, 0.9, 0.5, '#ef4444');
+      px(ctx, ox, oy, u, 3.1, -16.4, 0.9, 0.5, '#ef4444');
+
+      // Front black-furred stretchy arm
+      if (hideFrontArm) {
+        px(ctx, ox, oy, u, 4.4, -12.2, 2.4, 2.6, '#18181b');
+      } else if (isPunch) {
+        const reach = punchHand === 0 ? 18 : 20;
+        px(ctx, ox, oy, u, 4.0, -12.2, reach - 3.5, 2.4, '#09090b');
+        px(ctx, ox, oy, u, reach, -13.6, 4.8, 5.4, '#18181b');
+        px(ctx, ox, oy, u, reach + 0.8, -12.8, 3.0, 3.6, '#ef4444');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.4, -15.2, 2.4, 3.0, '#18181b');
+        px(ctx, ox, oy, u, 4.2 + waveOffset, -19.6, 2.8, 4.8, '#09090b');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.6, -15.2, 2.4, 3.0, '#18181b');
+        px(ctx, ox, oy, u, 4.5, -19.6, 2.6, 4.8, '#09090b');
+      } else {
+        px(ctx, ox, oy, u, 4.6, -12, 2.4, 5.8, '#09090b');
+        px(ctx, ox, oy, u, 4.6, -7.4, 2.4, 1.4, '#27272a');
+      }
+      return;
+    }
+
+    if (charId === 'zoro') {
+      // --- RORONOA ZORO (THREE-SWORD SWORDSMAN — SANTORYU!) ---
+      const leftLegY = isJump ? -5.5 : -5;
+      const rightLegY = isJump ? -4.5 : -5;
+      const bandanaOn = isPunch || isKick || isVictory;
+
+      // Three katana scabbards angled behind his hip (Wado Ichimonji white, Enma purple, Kitetsu dark red)
+      px(ctx, ox, oy, u, -9.8, -7.8, 6.2, 1.1, '#f8fafc');
+      px(ctx, ox, oy, u, -9.4, -6.5, 6.0, 1.1, '#7e22ce');
+      px(ctx, ox, oy, u, -9.0, -5.2, 5.8, 1.1, '#7f1d1d');
+      // Gold tsuba sword hilts poking behind hip
+      px(ctx, ox, oy, u, -4.4, -8.0, 1.0, 1.5, '#facc15');
+      px(ctx, ox, oy, u, -4.1, -6.7, 1.0, 1.5, '#facc15');
+      px(ctx, ox, oy, u, -3.8, -5.4, 1.0, 1.5, '#facc15');
+
+      // Dark samurai pants & black boots
+      px(ctx, ox, oy, u, -4 - stride * 0.8, leftLegY, 3.0, 3.4, '#1e293b');
+      px(ctx, ox, oy, u, -4.3 - stride * 0.8, leftLegY + 3.1, 3.8, 1.9, '#09090b');
+      if (isKick) {
+        px(ctx, ox, oy, u, 2.2, -7.8, 9.2, 2.9, '#1e293b');
+        px(ctx, ox, oy, u, 10.6, -8.3, 4.0, 3.8, '#09090b');
+        // Emerald sword-wind kick arc!
+        px(ctx, ox, oy, u, 13.8, -10.0, 2.4, 7.0, '#4ade80');
+      } else {
+        px(ctx, ox, oy, u, 1.0 + stride * 0.8, rightLegY, 3.0, 3.4, '#1e293b');
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 3.1, 3.8, 1.9, '#09090b');
+      }
+
+      // Dark green samurai coat + open chest with diagonal scar + green haramaki + red sash
+      px(ctx, ox, oy, u, -5.0, -13.0, 10.0, 8.2, '#14532d');
+      px(ctx, ox, oy, u, -5.0, -13.0, 2.2, 8.2, '#052e16');
+      px(ctx, ox, oy, u, 2.8, -13.0, 2.2, 8.2, '#166534');
+      // Open V-chest + iconic chest scar
+      px(ctx, ox, oy, u, -1.8, -13.0, 4.2, 4.2, '#f1c27d');
+      px(ctx, ox, oy, u, -1.2, -12.2, 3.0, 0.7, '#b91c1c');
+      // Iconic light-green haramaki belly band + crimson sash
+      px(ctx, ox, oy, u, -4.8, -8.2, 9.6, 2.6, '#4ade80');
+      px(ctx, ox, oy, u, -4.8, -7.0, 9.6, 0.7, '#22c55e');
+      px(ctx, ox, oy, u, -5.1, -6.2, 10.2, 1.4, '#dc2626');
+
+      // Back arm (holds second katana aloft on attack/victory!)
+      const backArmY = armsUp ? -17.2 : -12.0;
+      px(ctx, ox, oy, u, -7.0, backArmY, 2.4, 4.8, '#14532d');
+      px(ctx, ox, oy, u, -7.0, backArmY + (armsUp ? -1.4 : 4.2), 2.4, 1.8, '#f1c27d');
+      if (isPunch || isVictory) {
+        // Off-hand katana gleaming upward/back!
+        px(ctx, ox, oy, u, -9.8, backArmY - 5.6, 1.4, 6.8, '#e2e8f0');
+        px(ctx, ox, oy, u, -10.2, backArmY - 5.8, 0.8, 6.2, '#4ade80');
+        px(ctx, ox, oy, u, -9.9, backArmY + 0.8, 2.4, 0.9, '#facc15');
+      }
+
+      // Head + tan skin + vertical left-eye scar + sharp right eye + 3 gold earrings
+      px(ctx, ox, oy, u, -4.2, -19.8, 8.4, 7.2, '#f1c27d');
+      // Left closed scarred eye
+      px(ctx, ox, oy, u, -0.8, -16.8, 1.8, 0.7, '#0f172a');
+      px(ctx, ox, oy, u, -0.1, -18.0, 0.7, 3.1, '#991b1b');
+      // Sharp fierce right eye
+      px(ctx, ox, oy, u, 2.1, -17.1, 1.7, 1.5, '#0f172a');
+      px(ctx, ox, oy, u, 2.8, -17.0, 0.6, 0.6, '#ffffff');
+      // 3 tiny gold earrings on ear
+      px(ctx, ox, oy, u, -4.6, -15.6, 0.8, 2.2, '#facc15');
+      // Confident grin / Wado Ichimonji gripped in teeth during Three-Sword attack!
+      if (isPunch) {
+        px(ctx, ox, oy, u, 0.0, -14.6, 3.4, 1.1, '#ffffff');
+        // Mouth katana blade gleaming forward!
+        px(ctx, ox, oy, u, 3.4, -14.7, 11.5, 1.1, '#f8fafc');
+        px(ctx, ox, oy, u, 3.6, -15.0, 11.2, 0.5, '#86efac');
+        px(ctx, ox, oy, u, 2.8, -15.3, 1.0, 2.2, '#facc15');
+      } else {
+        px(ctx, ox, oy, u, 0.4, -14.4, 2.8, 0.8, '#7c2d12');
+      }
+
+      // Iconic spiky moss-green hair (with dark combat bandana when attacking/victory!)
+      if (bandanaOn) {
+        px(ctx, ox, oy, u, -4.5, -20.6, 9.0, 3.0, '#052e16');
+        px(ctx, ox, oy, u, -4.6, -18.8, 9.2, 1.3, '#14532d');
+        px(ctx, ox, oy, u, -7.4, -19.0, 3.0, 1.1, '#052e16');
+      } else {
+        px(ctx, ox, oy, u, -4.6, -20.6, 9.2, 2.4, '#15803d');
+        px(ctx, ox, oy, u, -3.6, -22.2, 2.2, 2.0, '#16a34a');
+        px(ctx, ox, oy, u, -0.8, -22.8, 2.6, 2.6, '#22c55e');
+        px(ctx, ox, oy, u, 2.2, -22.0, 2.2, 2.0, '#16a34a');
+        px(ctx, ox, oy, u, -4.6, -18.8, 1.6, 2.4, '#15803d');
+      }
+
+      // Front arm + gleaming Santoryu Emerald Katana slash (alternating high & low slashes!)
+      if (isPunch) {
+        const reach = punchHand === 0 ? 11.4 : 13.0;
+        const slashY = punchHand === 0 ? -12.0 : -14.0;
+        px(ctx, ox, oy, u, 4.0, slashY, 4.6, 2.6, '#166534');
+        px(ctx, ox, oy, u, 8.2, slashY - 0.2, 2.2, 2.6, '#f1c27d');
+        // Katana hilt + gold guard + gleaming emerald-edged blade!
+        px(ctx, ox, oy, u, 10.0, slashY - 1.0, 1.1, 4.2, '#facc15');
+        px(ctx, ox, oy, u, 11.0, slashY + 0.1, reach - 1.5, 1.6, '#f8fafc');
+        px(ctx, ox, oy, u, 11.4, slashY - 0.5, reach - 1.0, 0.8, '#4ade80');
+        // Emerald slash crescent at tip!
+        px(ctx, ox, oy, u, 11.0 + reach - 2.6, slashY - 3.6, 2.4, 8.8, '#22c55e');
+        px(ctx, ox, oy, u, 11.0 + reach - 1.6, slashY - 2.4, 1.3, 6.2, '#bbf7d0');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.4, -17.6, 2.4, 5.8, '#166534');
+        px(ctx, ox, oy, u, 4.2 + waveOffset, -19.6, 2.8, 2.2, '#f1c27d');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.6, -17.5, 2.4, 5.8, '#166534');
+        px(ctx, ox, oy, u, 4.5, -19.4, 2.6, 2.2, '#f1c27d');
+      } else {
+        px(ctx, ox, oy, u, 4.6, -12.0, 2.4, 4.8, '#166534');
+        px(ctx, ox, oy, u, 4.6, -7.8, 2.4, 1.9, '#f1c27d');
+      }
+      return;
+    }
+
+    if (charId === 'sanji') {
+      // --- SANJI (BLACK LEG CHEF — BLAZING DIABLE JAMBE KICKS!) ---
+      const leftLegY = isJump ? -5.6 : -5;
+      const rightLegY = isJump ? -4.4 : -5;
+      // Sanji NEVER uses his hands in combat — both punch & kick unleash fiery Black Leg kicks!
+      const isBlackLegAttack = isKick || isPunch;
+
+      // Sleek black dress slacks & polished black shoes
+      px(ctx, ox, oy, u, -4 - stride * 0.85, leftLegY, 2.8, 3.8, '#0f172a');
+      px(ctx, ox, oy, u, -4.3 - stride * 0.85, leftLegY + 3.4, 3.8, 1.6, '#020617');
+      if (isBlackLegAttack) {
+        const kickReach = isKick ? 11.5 : (punchHand === 0 ? 10.5 : 12.2);
+        const kickY = isKick ? -9.2 : -7.6;
+        // Extended Black Leg suit trouser + shoe
+        px(ctx, ox, oy, u, 2.0, kickY, kickReach, 2.8, '#0f172a');
+        px(ctx, ox, oy, u, 2.0 + kickReach - 0.6, kickY - 0.4, 3.8, 3.6, '#1e293b');
+        // BLAZING DIABLE JAMBE FIRE wrapping his kicking leg!
+        const flicker = Math.sin(time * 28) * 1.1;
+        px(ctx, ox, oy, u, 5.0, kickY - 1.6 + flicker * 0.4, kickReach + 1.5, 1.6, '#f97316');
+        px(ctx, ox, oy, u, 7.2, kickY + 2.6 - flicker * 0.4, kickReach - 0.5, 1.4, '#ea580c');
+        px(ctx, ox, oy, u, 2.0 + kickReach + 0.6, kickY - 2.0, 4.4, 6.4, '#f97316');
+        px(ctx, ox, oy, u, 2.0 + kickReach + 1.6, kickY - 1.2, 3.0, 4.6, '#facc15');
+        px(ctx, ox, oy, u, 2.0 + kickReach + 2.4, kickY - 0.4, 1.6, 2.8, '#fef08a');
+      } else {
+        px(ctx, ox, oy, u, 1.1 + stride * 0.85, rightLegY, 2.8, 3.8, '#1e293b');
+        px(ctx, ox, oy, u, 0.9 + stride * 0.85, rightLegY + 3.4, 3.8, 1.6, '#020617');
+      }
+
+      // Black double-breasted suit jacket + crisp white shirt + dark tie + gold buttons
+      px(ctx, ox, oy, u, -4.8, -13.0, 9.6, 8.2, '#0f172a');
+      px(ctx, ox, oy, u, -4.8, -13.0, 2.0, 8.2, '#020617');
+      px(ctx, ox, oy, u, 2.8, -13.0, 2.0, 8.2, '#1e293b');
+      // White dress shirt collar + dark blue-black tie
+      px(ctx, ox, oy, u, -1.4, -13.0, 3.4, 3.6, '#f8fafc');
+      px(ctx, ox, oy, u, -0.2, -12.6, 1.1, 3.2, '#1d4ed8');
+      // Double-breasted gold suit buttons
+      px(ctx, ox, oy, u, -2.0, -9.2, 0.9, 0.9, '#facc15');
+      px(ctx, ox, oy, u, 1.2, -9.2, 0.9, 0.9, '#facc15');
+      px(ctx, ox, oy, u, -2.0, -7.2, 0.9, 0.9, '#facc15');
+      px(ctx, ox, oy, u, 1.2, -7.2, 0.9, 0.9, '#facc15');
+
+      // Back arm (coolly poised / raised on jump & victory)
+      const backArmY = armsUp ? -17.2 : -12.0;
+      px(ctx, ox, oy, u, -6.9, backArmY, 2.3, 4.8, '#020617');
+      px(ctx, ox, oy, u, -6.9, backArmY + (armsUp ? -1.4 : 4.2), 2.3, 1.7, '#fde2c4');
+
+      // Head + iconic golden-blonde swept bangs covering one eye!
+      px(ctx, ox, oy, u, -4.1, -19.8, 8.2, 7.2, '#fde2c4');
+      // Sharp visible right eye + curly brow hint
+      px(ctx, ox, oy, u, 1.9, -17.1, 1.7, 1.6, '#0f172a');
+      px(ctx, ox, oy, u, 2.6, -17.0, 0.6, 0.6, '#ffffff');
+      px(ctx, ox, oy, u, 1.5, -18.2, 2.4, 0.7, '#ca8a04');
+      // Cool confident smirk
+      px(ctx, ox, oy, u, 0.3, -14.5, 2.8, 0.8, '#7c2d12');
+      // Golden-blonde swept hair covering the left eye!
+      px(ctx, ox, oy, u, -4.5, -21.2, 9.0, 2.8, '#facc15');
+      px(ctx, ox, oy, u, -3.6, -22.2, 6.8, 1.4, '#fef08a');
+      px(ctx, ox, oy, u, -4.6, -19.0, 5.2, 3.6, '#eab308'); // Signature swept bangs over left eye!
+      px(ctx, ox, oy, u, -3.2, -16.0, 3.0, 1.4, '#facc15');
+
+      // Front arm (kept coolly at side / pocket during Black Leg kicks, waves cheerfully on wave!)
+      if (isWave) {
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.4, -17.6, 2.3, 5.8, '#1e293b');
+        px(ctx, ox, oy, u, 4.2 + waveOffset, -19.6, 2.7, 2.1, '#fde2c4');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.5, -17.5, 2.3, 5.8, '#1e293b');
+        px(ctx, ox, oy, u, 4.4, -19.3, 2.6, 2.0, '#fde2c4');
+      } else {
+        px(ctx, ox, oy, u, 4.4, -12.0, 2.3, 4.8, '#1e293b');
+        px(ctx, ox, oy, u, 4.4, -7.8, 2.3, 1.8, '#fde2c4');
+      }
+      return;
+    }
+
+    if (charId === 'chopper') {
+      // --- TONY TONY CHOPPER (STRAW HAT DOCTOR — CUTE REINDEER PIRATE!) ---
+      const leftLegY = isJump ? -4.8 : -4.2;
+      const rightLegY = isJump ? -3.8 : -4.2;
+
+      // Cute tan reindeer legs + dark brown hooves + maroon shorts!
+      px(ctx, ox, oy, u, -3.6 - stride * 0.75, leftLegY, 2.6, 2.6, '#d97706');
+      px(ctx, ox, oy, u, -3.8 - stride * 0.75, leftLegY + 2.4, 3.0, 1.8, '#451a03');
+      if (isKick) {
+        px(ctx, ox, oy, u, 2.0, -6.6, 7.6, 2.5, '#d97706');
+        px(ctx, ox, oy, u, 9.0, -7.1, 3.4, 3.4, '#451a03');
+        px(ctx, ox, oy, u, 12.0, -7.6, 2.0, 4.2, '#f472b6'); // Cute pink hoof-spark!
+      } else {
+        px(ctx, ox, oy, u, 1.0 + stride * 0.75, rightLegY, 2.6, 2.6, '#d97706');
+        px(ctx, ox, oy, u, 0.8 + stride * 0.75, rightLegY + 2.4, 3.0, 1.8, '#451a03');
+      }
+
+      // Compact furry reindeer torso + iconic maroon shorts + cute blue backpack peek
+      px(ctx, ox, oy, u, -6.2, -10.4, 2.2, 4.4, '#38bdf8'); // Cute blue doctor pack!
+      px(ctx, ox, oy, u, -4.4, -11.2, 8.8, 4.6, '#d97706');
+      px(ctx, ox, oy, u, -2.6, -10.8, 5.4, 3.8, '#f59e0b');
+      px(ctx, ox, oy, u, -4.6, -7.0, 9.2, 3.2, '#991b1b'); // Iconic maroon shorts
+      px(ctx, ox, oy, u, -4.6, -7.0, 9.2, 0.9, '#b91c1c');
+
+      // Back arm & hoof
+      const backArmY = armsUp ? -14.8 : -10.4;
+      px(ctx, ox, oy, u, -6.4, backArmY, 2.2, 3.6, '#b45309');
+      px(ctx, ox, oy, u, -6.5, backArmY + (armsUp ? -1.2 : 3.2), 2.4, 1.7, '#451a03');
+
+      // Cute reindeer head + light tan muzzle + ICONIC BLUE NOSE + big sparkling eyes!
+      px(ctx, ox, oy, u, -4.6, -17.6, 9.2, 6.8, '#d97706');
+      px(ctx, ox, oy, u, -2.4, -14.4, 6.6, 3.2, '#fde68a'); // Light muzzle
+      // Big bright joyful eyes
+      px(ctx, ox, oy, u, -1.6, -16.4, 2.0, 2.2, '#0f172a');
+      px(ctx, ox, oy, u, 2.0, -16.4, 2.0, 2.2, '#0f172a');
+      px(ctx, ox, oy, u, -1.1, -16.2, 0.9, 0.9, '#ffffff');
+      px(ctx, ox, oy, u, 2.5, -16.2, 0.9, 0.9, '#ffffff');
+      // ICONIC BLUE REINDEER NOSE!
+      px(ctx, ox, oy, u, 0.6, -14.4, 2.0, 1.5, '#2563eb');
+      px(ctx, ox, oy, u, 1.1, -14.2, 0.8, 0.6, '#93c5fd');
+      // Cheerful happy smile
+      px(ctx, ox, oy, u, -0.2, -12.6, 3.2, 1.0, '#7c2d12');
+
+      // Branched reindeer antlers poking out on BOTH sides of his hat!
+      px(ctx, ox, oy, u, -8.4, -20.6, 3.6, 1.2, '#78350f');
+      px(ctx, ox, oy, u, -8.6, -22.6, 1.2, 2.4, '#92400e');
+      px(ctx, ox, oy, u, -6.6, -22.2, 1.1, 2.0, '#92400e');
+      px(ctx, ox, oy, u, 4.8, -20.6, 3.6, 1.2, '#78350f');
+      px(ctx, ox, oy, u, 7.4, -22.6, 1.2, 2.4, '#92400e');
+      px(ctx, ox, oy, u, 5.5, -22.2, 1.1, 2.0, '#92400e');
+
+      // ICONIC BIG PINK PIRATE HAT WITH WHITE 'X' CROSS!
+      px(ctx, ox, oy, u, -6.2, -18.8, 12.4, 1.8, '#db2777'); // Wide pink brim
+      px(ctx, ox, oy, u, -5.0, -24.2, 10.0, 5.6, '#ec4899'); // Tall plush pink crown
+      px(ctx, ox, oy, u, -4.4, -24.2, 8.8, 1.4, '#f472b6'); // Soft top highlight
+      // Crisp white X medical cross on front of hat!
+      px(ctx, ox, oy, u, -1.4, -22.8, 1.1, 1.1, '#ffffff');
+      px(ctx, ox, oy, u, 1.3, -22.8, 1.1, 1.1, '#ffffff');
+      px(ctx, ox, oy, u, -0.1, -21.6, 1.2, 1.2, '#ffffff');
+      px(ctx, ox, oy, u, -1.4, -20.4, 1.1, 1.1, '#ffffff');
+      px(ctx, ox, oy, u, 1.3, -20.4, 1.1, 1.1, '#ffffff');
+
+      // Front arm & hoof (powered-up Kung Fu Point punch on punch!)
+      if (isPunch) {
+        const reach = punchHand === 0 ? 10.6 : 12.2;
+        px(ctx, ox, oy, u, 3.8, -10.6, reach - 3.0, 2.5, '#d97706');
+        px(ctx, ox, oy, u, reach, -11.5, 3.8, 4.2, '#451a03');
+        px(ctx, ox, oy, u, reach + 1.0, -10.7, 2.0, 2.4, '#f472b6');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.0 + waveOffset * 0.4, -15.4, 2.2, 5.0, '#d97706');
+        px(ctx, ox, oy, u, 3.8 + waveOffset, -17.2, 2.6, 2.0, '#451a03');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.2, -15.2, 2.2, 4.8, '#d97706');
+        px(ctx, ox, oy, u, 4.0, -16.8, 2.6, 1.9, '#451a03');
+      } else {
+        px(ctx, ox, oy, u, 4.2, -10.4, 2.2, 3.6, '#d97706');
+        px(ctx, ox, oy, u, 4.1, -7.2, 2.4, 1.8, '#451a03');
+      }
+      return;
+    }
+
+    if (charId === 'custom') {
+      // --- CUSTOM HERO (PLAYER-BUILT 16-BIT ARCADE HERO!) ---
+      const cfg = TG.Game.Characters.normalizeCustomHero(
+        customHeroOpt || TG.Game.Characters.getCustomHeroConfig()
+      );
+      const outfitDark = shadeHex(cfg.outfitColor, -34);
+      const outfitLight = shadeHex(cfg.outfitColor, 32);
+      const pantsDark = shadeHex(cfg.pantsColor, -26);
+      const hairDark = shadeHex(cfg.hairColor, -28);
+      const hairLight = shadeHex(cfg.hairColor, 34);
+      const gloveDark = shadeHex(cfg.gloveColor, -26);
+      const gloveLight = shadeHex(cfg.gloveColor, 58);
+
+      const leftLegY = isJump ? -5.5 : -5;
+      const rightLegY = isJump ? -4.5 : -5;
+
+      // Behind-hero accessories (Cape, Backpack, or Floating Cloud Scarf)
+      if (cfg.accessory === 'cape') {
+        const capeWave = Math.sin(time * 9) * 1.1;
+        px(ctx, ox, oy, u, -8.2 - capeWave * 0.4, -12.6, 4.2, 8.8, gloveDark);
+        px(ctx, ox, oy, u, -7.2 - capeWave * 0.25, -12.2, 2.8, 7.8, cfg.gloveColor);
+      } else if (cfg.accessory === 'backpack') {
+        px(ctx, ox, oy, u, -7.2, -12.5, 2.8, 6.4, gloveDark);
+        px(ctx, ox, oy, u, -6.8, -11.9, 2.0, 4.6, cfg.gloveColor);
+        px(ctx, ox, oy, u, -6.6, -10.8, 1.6, 0.8, '#ffffff');
+      } else if (cfg.accessory === 'scarf') {
+        const cloudBob = Math.sin(time * 7) * 0.9;
+        px(ctx, ox, oy, u, -8.6, -16.2 + cloudBob * 0.5, 4.0, 2.6, '#f8fafc');
+        px(ctx, ox, oy, u, -9.4, -14.0 + cloudBob * 0.4, 3.0, 2.6, '#e2e8f0');
+        px(ctx, ox, oy, u, -7.8, -17.6 + cloudBob * 0.6, 4.6, 1.8, '#ffffff');
+        px(ctx, ox, oy, u, 4.4, -16.2 - cloudBob * 0.5, 4.0, 2.6, '#f8fafc');
+        px(ctx, ox, oy, u, 6.0, -14.0 - cloudBob * 0.4, 3.0, 2.6, '#e2e8f0');
+      }
+
+      // Legs & Arcade Sneakers (with full high kick!)
+      px(ctx, ox, oy, u, -4 - stride * 0.8, leftLegY, 3, 4.1, pantsDark);
+      px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 3.2, 4, 1.8, cfg.gloveColor);
+      px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 4.3, 4, 0.7, '#ffffff');
+      if (isKick) {
+        px(ctx, ox, oy, u, 2.4, -7.8, 9.2, 3.0, cfg.pantsColor);
+        px(ctx, ox, oy, u, 10.8, -8.4, 4.2, 3.8, cfg.gloveColor);
+        px(ctx, ox, oy, u, 10.8, -5.4, 4.2, 0.9, '#ffffff');
+      } else {
+        px(ctx, ox, oy, u, 1 + stride * 0.8, rightLegY, 3, 4.1, cfg.pantsColor);
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 3.2, 4, 1.8, cfg.gloveColor);
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 4.3, 4, 0.7, '#ffffff');
+      }
+
+      // Shaded Hero Torso + Belt + Chest Emblem
+      px(ctx, ox, oy, u, -4.8, -13, 9.6, 8.2, cfg.outfitColor);
+      px(ctx, ox, oy, u, -4.8, -13, 2.1, 8.2, outfitDark);
+      px(ctx, ox, oy, u, 2.7, -13, 2.1, 8.2, outfitLight);
+      px(ctx, ox, oy, u, -4.9, -7.2, 9.8, 1.7, gloveDark); // Belt
+      px(ctx, ox, oy, u, -1.2, -7.3, 2.4, 1.9, cfg.gloveColor); // Belt buckle
+      px(ctx, ox, oy, u, -1.5, -11.4, 3.0, 2.2, gloveLight); // Chest emblem
+
+      // Back arm & glove
+      const backArmY = armsUp ? -17.2 : -12;
+      px(ctx, ox, oy, u, -7, backArmY, 2.4, 4.6, outfitDark);
+      px(ctx, ox, oy, u, -7, backArmY + (armsUp ? -1.4 : 4.0), 2.4, 1.9, cfg.gloveColor);
+
+      // Head + Custom Skin Tone + Custom Eye Color + Smile
+      px(ctx, ox, oy, u, -4.2, -19.8, 8.4, 7.2, cfg.skinColor);
+      if (cfg.accessory === 'visor') {
+        // Sleek glowing arcade laser visor!
+        px(ctx, ox, oy, u, -1.8, -17.6, 6.4, 2.3, '#0f172a');
+        px(ctx, ox, oy, u, -1.4, -17.2, 5.6, 1.5, cfg.gloveColor);
+        px(ctx, ox, oy, u, -0.8, -17.0, 2.2, 0.6, '#ffffff');
+      } else {
+        px(ctx, ox, oy, u, -0.6, -17.3, 1.6, 1.9, '#0f172a');
+        px(ctx, ox, oy, u, 2.2, -17.3, 1.6, 1.9, '#0f172a');
+        px(ctx, ox, oy, u, -0.3, -17.0, 1.0, 1.3, cfg.eyeColor);
+        px(ctx, ox, oy, u, 2.5, -17.0, 1.0, 1.3, cfg.eyeColor);
+        px(ctx, ox, oy, u, 0.2, -17.2, 0.5, 0.5, '#ffffff');
+        px(ctx, ox, oy, u, 3.0, -17.2, 0.5, 0.5, '#ffffff');
+      }
+      px(ctx, ox, oy, u, 0.3, -14.4, 2.8, 0.9, '#7c2d12');
+
+      // Headgear / Hair Styles (6 distinct retro pixel styles!)
+      if (cfg.headgear === 'cap') {
+        px(ctx, ox, oy, u, -4.8, -21.8, 9.6, 3.0, cfg.hairColor);
+        px(ctx, ox, oy, u, -3.6, -22.6, 7.2, 1.2, hairLight);
+        px(ctx, ox, oy, u, 0.4, -19.4, 6.2, 1.2, hairDark); // Cap brim
+        px(ctx, ox, oy, u, 1.2, -21.2, 2.0, 1.4, cfg.gloveColor); // Cap badge
+      } else if (cfg.headgear === 'crown') {
+        // Hair fringe under the crown
+        px(ctx, ox, oy, u, -4.6, -20.4, 9.2, 1.8, hairDark);
+        px(ctx, ox, oy, u, -4.8, -19.8, 1.6, 2.8, hairDark);
+        // Royal 3-point Crown!
+        px(ctx, ox, oy, u, -4.6, -22.0, 9.2, 1.8, cfg.hairColor);
+        px(ctx, ox, oy, u, -4.4, -24.2, 2.0, 2.4, hairLight);
+        px(ctx, ox, oy, u, -1.0, -24.8, 2.2, 3.0, hairLight);
+        px(ctx, ox, oy, u, 2.4, -24.2, 2.0, 2.4, hairLight);
+        px(ctx, ox, oy, u, -0.5, -21.6, 1.2, 1.1, cfg.gloveColor); // Center jewel
+      } else if (cfg.headgear === 'helmet') {
+        px(ctx, ox, oy, u, -4.8, -21.4, 9.6, 3.4, cfg.hairColor);
+        px(ctx, ox, oy, u, -4.8, -19.8, 2.0, 7.2, hairDark);
+        px(ctx, ox, oy, u, -4.6, -13.6, 9.2, 1.2, hairDark); // Chin guard
+        px(ctx, ox, oy, u, -1.2, -24.4, 3.2, 3.2, cfg.gloveColor); // Helmet plume
+        px(ctx, ox, oy, u, -3.4, -23.6, 2.4, 2.2, gloveDark);
+      } else if (cfg.headgear === 'bandana') {
+        const tailWave = Math.sin(time * 12) * 0.7;
+        // Spiky hair + Ninja headband + fluttering tails!
+        px(ctx, ox, oy, u, -4.6, -21.4, 9.2, 2.6, hairDark);
+        px(ctx, ox, oy, u, -2.6, -22.8, 2.6, 1.8, hairLight);
+        px(ctx, ox, oy, u, 0.8, -22.6, 2.6, 1.6, hairDark);
+        px(ctx, ox, oy, u, -4.8, -19.4, 9.6, 1.8, cfg.hairColor);
+        px(ctx, ox, oy, u, 1.0, -19.2, 2.4, 1.4, '#cbd5e1'); // Metal plate
+        px(ctx, ox, oy, u, -7.8, -18.8 + tailWave, 3.2, 1.2, cfg.hairColor);
+        px(ctx, ox, oy, u, -8.4, -17.4 - tailWave * 0.6, 3.4, 1.1, hairDark);
+      } else if (cfg.headgear === 'hood') {
+        px(ctx, ox, oy, u, -5.0, -21.2, 10.0, 3.0, cfg.hairColor);
+        px(ctx, ox, oy, u, -5.0, -19.2, 2.2, 6.8, hairDark);
+        px(ctx, ox, oy, u, 3.2, -19.2, 1.8, 6.8, cfg.hairColor);
+        px(ctx, ox, oy, u, -4.6, -13.8, 9.2, 1.4, hairDark);
+      } else {
+        // Default: Spiky Hero Hair
+        px(ctx, ox, oy, u, -4.6, -21.2, 9.4, 3.0, cfg.hairColor);
+        px(ctx, ox, oy, u, -5.0, -19.8, 2.1, 3.4, hairDark);
+        px(ctx, ox, oy, u, -3.0, -22.8, 2.5, 2.0, cfg.hairColor);
+        px(ctx, ox, oy, u, 0.2, -23.1, 2.8, 2.2, hairLight);
+        px(ctx, ox, oy, u, 3.0, -22.0, 2.2, 1.8, cfg.hairColor);
+      }
+
+      // Front / Power Punch / Wave / Jump Arm with custom Glove/Weapon energy glow!
+      if (isPunch) {
+        const reach = punchHand === 0 ? 12 : 14;
+        px(ctx, ox, oy, u, 4.0, -12, reach - 3.5, 2.7, outfitLight);
+        px(ctx, ox, oy, u, reach, -13.0, 3.8, 4.4, cfg.gloveColor);
+        px(ctx, ox, oy, u, reach + 0.7, -12.2, 2.2, 2.8, '#ffffff');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.4, -17.4, 2.4, 5.6, outfitLight);
+        px(ctx, ox, oy, u, 4.1 + waveOffset, -19.5, 3.0, 2.3, cfg.gloveColor);
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.6, -17.5, 2.4, 5.5, outfitLight);
+        px(ctx, ox, oy, u, 4.4, -19.2, 2.8, 2.2, cfg.gloveColor);
+      } else {
+        px(ctx, ox, oy, u, 4.6, -12, 2.4, 4.6, outfitLight);
+        px(ctx, ox, oy, u, 4.6, -7.8, 2.4, 1.9, cfg.gloveColor);
+      }
+      return;
+    }
+
     // --- SANAN (REGULAR HERO — COOL HOODIE & SNEAKERS) ---
     const leftLegY = isJump ? -5.5 : -5;
     const rightLegY = isJump ? -4.5 : -5;
@@ -781,8 +1323,9 @@
     const whipCurve = typeof o.whipCurve === 'number' ? o.whipCurve : -68;
 
     const styles = {
-      luffy:    { outline: '#7c2d12', arm: '#f1c27d', fistOut: '#9a3412', fist: isKick ? '#92400e' : '#f1c27d', hi: isKick ? '#f1c27d' : '#fef08a', trail: 'rgba(254, 240, 138, 0.72)', thick: 9,  fistSize: isGrab ? 18 : 22 },
-      luffy_g5: { outline: '#7e22ce', arm: '#f8fafc', fistOut: '#a855f7', fist: isKick ? '#e2e8f0' : '#ffffff', hi: '#e9d5ff', trail: 'rgba(216, 180, 254, 0.8)', thick: 12, fistSize: isGrab ? 22 : 30 }
+      luffy:      { outline: '#7c2d12', arm: '#f1c27d', fistOut: '#9a3412', fist: isKick ? '#92400e' : '#f1c27d', hi: isKick ? '#f1c27d' : '#fef08a', trail: 'rgba(254, 240, 138, 0.72)', thick: 9,  fistSize: isGrab ? 18 : 22 },
+      luffy_g5:   { outline: '#7e22ce', arm: '#f8fafc', fistOut: '#a855f7', fist: isKick ? '#e2e8f0' : '#ffffff', hi: '#e9d5ff', trail: 'rgba(216, 180, 254, 0.8)', thick: 12, fistSize: isGrab ? 22 : 30 },
+      black_nika: { outline: '#dc2626', arm: '#09090b', fistOut: '#ef4444', fist: isKick ? '#18181b' : '#09090b', hi: '#fca5a5', trail: 'rgba(239, 68, 68, 0.82)', thick: 12, fistSize: isGrab ? 22 : 30 }
     };
     const st = styles[variant] || styles.luffy;
     const thick = o.thickness || st.thick;
@@ -902,6 +1445,7 @@
    */
   function drawStarGunPunch(ctx, x1, y1, x2, y2, opts) {
     const o = opts || {};
+    const isBlackNika = o.variant === 'black_nika';
     const inflate = TG.Util.clamp(typeof o.inflate === 'number' ? o.inflate : 1, 0.35, 1.3);
     const time = o.time || 0;
     const dx = x2 - x1;
@@ -910,17 +1454,17 @@
     const ang = Math.atan2(dy, dx);
 
     ctx.save();
-    // 1. Thick blazing white stretched forearm with purple Gear 5 outline
+    // 1. Thick blazing stretched forearm (White for Gear 5, Shadow Black Fur + Crimson for Black Nika!)
     const armThick = Math.round(14 + 6 * inflate);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#7e22ce';
+    ctx.strokeStyle = isBlackNika ? '#dc2626' : '#7e22ce';
     ctx.lineWidth = armThick + 6;
     ctx.beginPath();
     ctx.moveTo(Math.round(x1), Math.round(y1));
     ctx.lineTo(Math.round(x2), Math.round(y2));
     ctx.stroke();
 
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = isBlackNika ? '#09090b' : '#ffffff';
     ctx.lineWidth = armThick;
     ctx.beginPath();
     ctx.moveTo(Math.round(x1), Math.round(y1));
@@ -997,22 +1541,285 @@
     ctx.fillRect(-fw / 2 - 4, -fh / 2 - 4, fw + 8, fh + 8);
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(-fw / 2 - 2, -fh / 2 - 2, fw + 4, fh + 4);
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = isBlackNika ? '#09090b' : '#f8fafc';
     ctx.fillRect(-fw / 2, -fh / 2, fw, fh);
     // Haki knuckle armor bands on front of fist
-    ctx.fillStyle = '#1e1b4b';
+    ctx.fillStyle = isBlackNika ? '#7f1d1d' : '#1e1b4b';
     ctx.fillRect(Math.round(fw * 0.08), -fh / 2 + 2, Math.round(fw * 0.42), fh - 4);
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(Math.round(fw * 0.04), -fh / 2 + 4, 4, fh - 8);
     // Knuckle dividers
-    ctx.fillStyle = '#e9d5ff';
+    ctx.fillStyle = isBlackNika ? '#fca5a5' : '#e9d5ff';
     ctx.fillRect(Math.round(fw * 0.14), -Math.round(fh * 0.22), Math.round(fw * 0.3), 3);
     ctx.fillRect(Math.round(fw * 0.14), Math.round(fh * 0.14), Math.round(fw * 0.3), 3);
 
-    // Glowing golden Star Gun crest right on the giant fist!
-    drawStarShape(ctx, -Math.round(fw * 0.14), 0, Math.round(fistR * 0.56), Math.round(fistR * 0.24), time * 9, '#fde047', '#ffffff');
+    // Glowing Star Gun crest right on the giant fist!
+    drawStarShape(ctx, -Math.round(fw * 0.14), 0, Math.round(fistR * 0.56), Math.round(fistR * 0.24), time * 9, isBlackNika ? '#ef4444' : '#fde047', '#ffffff');
 
     ctx.restore();
+    ctx.restore();
+  }
+
+  /**
+   * Draw crackling storm clouds at the top of the sky for Gear 5's Gum-Gum Lightning!
+   */
+  function drawStormClouds(ctx, cx, y, width, time, alpha) {
+    ctx.save();
+    ctx.globalAlpha = TG.Util.clamp(alpha == null ? 1 : alpha, 0, 1);
+    const puffs = 7;
+    for (let i = 0; i < puffs; i++) {
+      const frac = i / (puffs - 1) - 0.5;
+      const px = Math.round(cx + frac * width);
+      const py = Math.round(y + Math.sin(i * 1.9 + time * 4) * 6);
+      const rx = 56 + (i % 2) * 16;
+      const ry = 26 + (i % 3) * 6;
+      ctx.fillStyle = i % 2 === 0 ? '#1e1b4b' : '#312e81';
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Electric golden-cyan underlighting on cloud bellies!
+      ctx.fillStyle = Math.floor(time * 16 + i) % 3 === 0
+        ? 'rgba(253, 224, 71, 0.35)'
+        : 'rgba(56, 189, 248, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(px, py + 10, rx * 0.72, ry * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Draw a blazing 16-bit jagged golden-white rubber lightning bolt spear between (x1,y1) and (x2,y2)!
+   * Used when Gear 5 grabs lightning out of the sky and hurls it down at the alien!
+   */
+  function drawLightningBolt(ctx, x1, y1, x2, y2, opts) {
+    const o = opts || {};
+    const thickness = o.thickness || 11;
+    const jag = o.jag || 18;
+    const segments = o.segments || 6;
+    const time = o.time || 0;
+    const tipSpear = Boolean(o.tipSpear);
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / dist;
+    const ny = dx / dist;
+
+    const pts = [{ x: x1, y: y1 }];
+    for (let i = 1; i < segments; i++) {
+      const frac = i / segments;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const wobble = jag * (0.72 + Math.sin(time * 38 + i * 2.3) * 0.28);
+      pts.push({
+        x: x1 + dx * frac + nx * dir * wobble,
+        y: y1 + dy * frac + ny * dir * wobble
+      });
+    }
+    pts.push({ x: x2, y: y2 });
+
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(Math.round(pts[0].x), Math.round(pts[0].y));
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(Math.round(pts[i].x), Math.round(pts[i].y));
+      }
+    };
+
+    ctx.save();
+    ctx.lineJoin = 'miter';
+    ctx.lineCap = 'round';
+
+    // Outer glowing electric gold aura
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+    ctx.lineWidth = thickness + 14;
+    trace();
+    ctx.stroke();
+
+    // Crisp bright golden bolt body
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = thickness + 4;
+    trace();
+    ctx.stroke();
+
+    // White-hot electric core
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(3, thickness - 3);
+    trace();
+    ctx.stroke();
+
+    // Sharp blazing lightning spearhead at the thrown tip!
+    if (tipSpear) {
+      const ang = Math.atan2(dy, dx);
+      ctx.translate(Math.round(x2), Math.round(y2));
+      ctx.rotate(ang);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(-10, -14);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-10, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-4, -7);
+      ctx.lineTo(-4, 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw Black Nika's Legendary Lightning Sword — a bold solid golden sword blade
+   * forged with sharp lightning-bolt kinks, white-hot bevel ridge, and razor tip!
+   */
+  function drawLegendarySword(ctx, x1, y1, x2, y2, opts) {
+    const o = opts || {};
+    const time = o.time || 0;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.max(56, Math.hypot(dx, dy));
+    const ang = Math.atan2(dy, dx);
+    const bladeLen = Math.max(36, len - 22);
+
+    ctx.save();
+    ctx.translate(Math.round(x1), Math.round(y1));
+    ctx.rotate(ang);
+
+    // Subtle electric golden aura around the sword blade
+    ctx.fillStyle = 'rgba(250, 204, 21, ' + (0.22 + Math.sin(time * 24) * 0.06).toFixed(2) + ')';
+    ctx.beginPath();
+    ctx.ellipse(22 + bladeLen * 0.5, 0, bladeLen * 0.58, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Solid jagged Lightning Broadsword Blade (wide sword base -> sharp lightning zigs -> razor sword point!)
+    const traceBlade = (pad) => {
+      const b0 = 20;
+      const b1 = b0 + bladeLen * 0.30;
+      const b2 = b0 + bladeLen * 0.44;
+      const b3 = b0 + bladeLen * 0.68;
+      const b4 = b0 + bladeLen * 0.80;
+      const tip = b0 + bladeLen + 10 + pad;
+      ctx.beginPath();
+      // Upper jagged lightning-sword edge
+      ctx.moveTo(b0, -11 - pad);
+      ctx.lineTo(b1, -15 - pad);
+      ctx.lineTo(b2, -5 - pad);
+      ctx.lineTo(b3, -13 - pad);
+      ctx.lineTo(b4, -5 - pad);
+      ctx.lineTo(tip, 0);
+      // Lower jagged lightning-sword edge (parallel bolt thickness tapering to tip!)
+      ctx.lineTo(b4, 7 + pad);
+      ctx.lineTo(b3, 1 + pad);
+      ctx.lineTo(b2, 13 + pad);
+      ctx.lineTo(b1, 5 + pad);
+      ctx.lineTo(b0, 11 + pad);
+      ctx.closePath();
+    };
+
+    // Fiery golden-orange blade border
+    traceBlade(3);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fill();
+
+    // Bright solid golden lightning blade body
+    traceBlade(0);
+    ctx.fillStyle = '#fde047';
+    ctx.fill();
+
+    // Crisp white-hot center sword bevel ridge running along the lightning kinks!
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(20 + bladeLen * 0.30, -5);
+    ctx.lineTo(20 + bladeLen * 0.44, 4);
+    ctx.lineTo(20 + bladeLen * 0.68, -6);
+    ctx.lineTo(20 + bladeLen * 0.80, 1);
+    ctx.lineTo(20 + bladeLen + 4, 0);
+    ctx.stroke();
+
+    // Sleek golden hilt & crossguard
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-14, -5, 8, 10);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(-7, -3.5, 22, 7);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(14, -20, 8, 40);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(16, -17, 4, 34);
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw Black Nika's Legendary Sun-Shield — shaped like a blazing radiant golden Sun!
+   */
+  function drawLegendaryShield(ctx, cx, cy, opts) {
+    const o = opts || {};
+    const radius = o.radius || 32;
+    const time = o.time || 0;
+    const blockFlash = o.blockFlash || 0;
+
+    ctx.save();
+    ctx.translate(Math.round(cx), Math.round(cy));
+
+    // Radiant solar halo glow
+    const haloR = radius * 1.75 + Math.sin(time * 12) * 3;
+    const aura = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, haloR);
+    aura.addColorStop(0, blockFlash > 0 ? 'rgba(255, 255, 255, 0.9)' : 'rgba(254, 240, 138, 0.65)');
+    aura.addColorStop(0.55, 'rgba(249, 115, 22, 0.35)');
+    aura.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 12 pointed golden-orange sun rays radiating all around the Sun Shield!
+    const rayCount = 12;
+    const spin = time * 1.4;
+    for (let i = 0; i < rayCount; i++) {
+      const a = spin + (i * Math.PI * 2) / rayCount;
+      const tipR = radius * (i % 2 === 0 ? 1.48 : 1.28);
+      const baseR = radius * 0.88;
+      const spread = 0.16;
+      ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * tipR, Math.sin(a) * tipR);
+      ctx.lineTo(Math.cos(a - spread) * baseR, Math.sin(a - spread) * baseR);
+      ctx.lineTo(Math.cos(a + spread) * baseR, Math.sin(a + spread) * baseR);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Blazing round golden Sun disc!
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.94, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = blockFlash > 0 ? '#ffffff' : '#facc15';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(-radius * 0.12, -radius * 0.12, radius * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp bright sun rim
+    ctx.strokeStyle = blockFlash > 0 ? '#ffffff' : '#fef9c3';
+    ctx.lineWidth = blockFlash > 0 ? 4 : 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.94, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.restore();
   }
 
@@ -1022,6 +1829,10 @@
     drawStretchyArm,
     drawStarShape,
     drawStarGunPunch,
+    drawStormClouds,
+    drawLightningBolt,
+    drawLegendarySword,
+    drawLegendaryShield,
     drawVolcanoRock,
     drawStoneDoorway,
     drawTreasureChest

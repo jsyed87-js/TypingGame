@@ -13,7 +13,8 @@
   const TG = global.TypingGame;
   const { assertOneOf } = TG.Core.Contracts;
 
-  const MAX_LEVEL = 20;
+  const EASY_MAX_LEVEL = 20;
+  const HARD_MAX_LEVEL = 5;
   const MAX_LIVES = 3;
   const TRAP_TYPES = ['axe', 'spikes', 'pit', 'quicksand', 'boulder'];
   const TRAP_LABELS = {
@@ -42,10 +43,10 @@
       this.onFinish = typeof opts.onFinish === 'function' ? opts.onFinish : null;
       this._rng = opts.rng || Math.random;
 
-      this.maxLevel = MAX_LEVEL;
+      this.maxLevel = this.difficulty === 'hard' ? HARD_MAX_LEVEL : EASY_MAX_LEVEL;
       this.maxLives = MAX_LIVES;
       this.lives = MAX_LIVES;
-      this.words = TG.Game.WordBank.generateRunWords(MAX_LEVEL, this.difficulty, this._rng, 'dungeon');
+      this.words = TG.Game.WordBank.generateRunWords(this.maxLevel, this.difficulty, this._rng, 'dungeon');
       this.metrics = new TG.Game.TypingMetrics();
 
       this.time = 0;
@@ -82,10 +83,10 @@
       this._dodgeAnim = 0;
       this._hurtAnim = 0;
 
-      // Trap closing speed scales smoothly with difficulty across 20 levels
+      // Trap closing speed scales smoothly with difficulty across Easy (20 levels) or Hard (5 levels)
       const baseDur = this.difficulty === 'hard' ? 2.85 : 4.4;
-      const ramp = (levelNum - 1) * (this.difficulty === 'hard' ? 0.065 : 0.085);
-      this.trapDuration = Math.max(this.difficulty === 'hard' ? 1.55 : 2.5, baseDur - ramp);
+      const ramp = (levelNum - 1) * (this.difficulty === 'hard' ? 0.22 : 0.085);
+      this.trapDuration = Math.max(this.difficulty === 'hard' ? 1.65 : 2.5, baseDur - ramp);
 
       this._spawnNextTrap();
     }
@@ -180,7 +181,7 @@
 
         if (this.charIndex >= this.word.length) {
           this.metrics.recordWordComplete();
-          if (this.level >= MAX_LEVEL) {
+          if (this.level >= this.maxLevel) {
             this.phase = 'treasure';
             this._transitionTimer = 1.3;
             TG.Core.audio.playVictory();
@@ -390,7 +391,7 @@
       }
 
       // Draw Pharaoh's Golden Treasure Chest on Level 20!
-      if (this.level === MAX_LEVEL) {
+      if (this.level === this.maxLevel) {
         const chestX = (this.phase === 'treasure' || this.phase === 'victory' ? 620 : 1015) + offsetX;
         TG.Game.Sprites.drawTreasureChest(ctx, chestX, floorY, this.time);
       }

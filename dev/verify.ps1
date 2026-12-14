@@ -105,7 +105,8 @@ if (Test-Path (Join-Path $Root 'js')) { $appFiles += Get-ChildItem -Path (Join-P
 
 $approvedFormUrls = @(
   'https://docs.google.com/forms/d/e/1FAIpQLSeWCztb6AiDKsA9IqvMGz9jmaekJ2n0xwguLJYDawNghsBrGg/formResponse',
-  'https://docs.google.com/forms/d/e/1FAIpQLSeWCztb6AiDKsA9IqvMGz9jmaekJ2n0xwguLJYDawNghsBrGg/viewform?usp=pp_url'
+  'https://docs.google.com/forms/d/e/1FAIpQLSeWCztb6AiDKsA9IqvMGz9jmaekJ2n0xwguLJYDawNghsBrGg/viewform?usp=pp_url',
+  'https://script.google.com/macros/s/AKfycbw-r3ojVtOCYemM2g63KqftDNulxG9SpIRi_8YBycYkXtCtLE6VBL2P6QaAHOlBLmPI/exec'
 )
 $externalHits = 0
 foreach ($file in $appFiles) {
