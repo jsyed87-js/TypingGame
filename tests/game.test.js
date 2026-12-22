@@ -48,9 +48,9 @@
   });
 
   H.describe('Characters & Version', (it) => {
-    it('includes all 10 heroes (including Zoro, Sanji, Chopper, Black Nika & Custom Hero) and reports v1.1', () => {
+    it('includes all 16 heroes (including Omega Overlord, Doctor Doom, Link, Lil Timmy, Cody, Ronaldo, Zoro, Sanji, Chopper, Black Nika & Custom Hero) and reports v1.2', () => {
       const names = TG.Game.Characters.ROSTER.map((c) => c.name);
-      H.assertEqual(names.length, 10);
+      H.assertEqual(names.length, 16);
       H.assertEqual(names[0], 'Sir Harrington');
       H.assertEqual(names[1], 'Ninja');
       H.assertEqual(names[2], 'Sanan');
@@ -60,20 +60,60 @@
       H.assertEqual(names[6], 'Roronoa Zoro');
       H.assertEqual(names[7], 'Sanji');
       H.assertEqual(names[8], 'Tony Tony Chopper');
-      H.assertEqual(names[9], 'Custom Hero');
+      H.assertEqual(names[9], 'Commander Cody');
+      H.assertEqual(names[10], 'Ronaldo');
+      H.assertEqual(names[11], 'Link');
+      H.assertEqual(names[12], 'Lil Timmy');
+      H.assertEqual(names[13], 'Omega Overlord');
+      H.assertEqual(names[14], 'Doctor Doom');
+      H.assertEqual(names[15], 'Custom Hero');
       H.assertEqual(TG.Game.Characters.isStretchy('luffy'), true);
       H.assertEqual(TG.Game.Characters.isStretchy('luffy_g5'), true);
       H.assertEqual(TG.Game.Characters.isStretchy('black_nika'), true);
       H.assertEqual(TG.Game.Characters.isStretchy('zoro'), false);
       H.assertEqual(TG.Game.Characters.isStretchy('sanji'), false);
       H.assertEqual(TG.Game.Characters.isStretchy('chopper'), false);
+      H.assertEqual(TG.Game.Characters.isStretchy('cody'), false);
+      H.assertEqual(TG.Game.Characters.isStretchy('ronaldo'), false);
+      H.assertEqual(TG.Game.Characters.isStretchy('link'), false);
+      H.assertEqual(TG.Game.Characters.isStretchy('lil_timmy'), false);
       H.assertEqual(TG.Game.Characters.isStretchy('sanan'), false);
       H.assertEqual(TG.Game.Characters.isStretchy('custom'), false);
       const freshStore = new TG.Core.StorageManager(makeMemoryStorage(), 'straw_hat_crew_test');
       H.assertEqual(freshStore.setSelectedCharacter('zoro'), true, 'Zoro should be immediately selectable');
       H.assertEqual(freshStore.setSelectedCharacter('sanji'), true, 'Sanji should be immediately selectable');
       H.assertEqual(freshStore.setSelectedCharacter('chopper'), true, 'Chopper should be immediately selectable');
-      H.assertEqual(TG.VERSION, 'v1.1');
+      H.assertEqual(freshStore.setSelectedCharacter('cody'), true, 'Commander Cody should be immediately selectable');
+      H.assertEqual(freshStore.setSelectedCharacter('ronaldo'), true, 'Ronaldo should be immediately selectable');
+      H.assertEqual(freshStore.setSelectedCharacter('lil_timmy'), true, 'Lil Timmy should be immediately selectable');
+      H.assertEqual(TG.Game.Characters.isUnlocked('link', freshStore.getActiveProfile()), false, 'Link starts locked');
+      H.assertEqual(freshStore.setSelectedCharacter('link'), false, 'Locked Link cannot be selected before beating Geometry Dash');
+      // Beat Geometry Dash once on ANY mode (e.g. Easy) -> unlocks Link!
+      const dashWin = freshStore.recordRun({
+        gameId: 'dash', difficulty: 'easy', characterId: 'lil_timmy', victory: true,
+        levelReached: 1, maxLevel: 1, wpm: 35, accuracy: 98, wordsCompleted: 1, correctKeys: 45, totalKeys: 46, durationSec: 15
+      });
+      H.assert(dashWin.newlyUnlockedHeroes.includes('Link'), 'Beating Geometry Dash on Easy must unlock Link');
+      H.assertEqual(TG.Game.Characters.isUnlocked('link', freshStore.getActiveProfile()), true);
+      H.assertEqual(freshStore.setSelectedCharacter('link'), true, 'Unlocked Link must be selectable');
+
+      // Numeric Secret Code redemption unlocks heroes AND matching achievements locally without faking any run logs!
+      const secStore = new TG.Core.StorageManager(makeMemoryStorage(), 'secret_code_test');
+      H.assertEqual(TG.Game.Characters.isUnlocked('black_nika', secStore.getActiveProfile()), false);
+      H.assertEqual(secStore.redeemSecretCode('BLACKNIKA').ok, false, 'Word codes must be rejected');
+      const okNika = secStore.redeemSecretCode('995605');
+      H.assertEqual(okNika.ok, true, 'Numeric secret code 995605 must unlock Black Nika');
+      H.assertEqual(TG.Game.Characters.isUnlocked('black_nika', secStore.getActiveProfile()), true);
+      H.assert(secStore.getActiveProfile().achievements.includes('dash_godly'), '995605 must also unlock Shadow God Slayer achievement');
+      H.assert(secStore.getActiveProfile().achievements.includes('dash_clear'), '995605 must also unlock Neon Cube Master achievement');
+      H.assertEqual(secStore.setSelectedCharacter('black_nika'), true);
+      const okAll = secStore.redeemSecretCode('774912');
+      H.assertEqual(okAll.ok, true, 'Numeric secret code 774912 must unlock all secret heroes and achievements');
+      H.assertEqual(TG.Game.Characters.isUnlocked('omega_overlord', secStore.getActiveProfile()), true, '774912 must unlock Omega Overlord');
+      H.assertEqual(TG.Game.Characters.isUnlocked('dr_doom', secStore.getActiveProfile()), true, '774912 must unlock Doctor Doom');
+      H.assertEqual(secStore.getActiveProfile().achievements.length, TG.Core.StorageManager.ACHIEVEMENTS.length, '774912 must unlock all 12 achievements');
+      H.assertEqual(secStore.getActiveProfile().logs.length, 0, 'Secret codes must not fake run logs');
+      H.assertEqual(TG.VERSION, 'v1.2');
     });
   });
 
@@ -155,13 +195,15 @@
       store.setSelectedMusic('fighter', 'F2');
       store.setSelectedMusic('shooter', 'S2');
       store.setSelectedMusic('dash', 'D2');
+      store.setSelectedMusic('boss3d', 'B2');
       H.assertEqual(store.getActiveProfile().selectedMusic.menu, 'M2');
       H.assertEqual(store.getActiveProfile().selectedMusic.platformer, 'V3');
       H.assertEqual(store.getActiveProfile().selectedMusic.dungeon, 'P2');
       H.assertEqual(store.getActiveProfile().selectedMusic.fighter, 'F2');
       H.assertEqual(store.getActiveProfile().selectedMusic.shooter, 'S2');
       H.assertEqual(store.getActiveProfile().selectedMusic.dash, 'D2');
-      H.assertEqual(Object.keys(TG.Core.MusicPlayer.TRACK_BY_ID).length, 18, 'All 18 music tracks (Main Menu + 5 games) should be registered');
+      H.assertEqual(store.getActiveProfile().selectedMusic.boss3d, 'B2');
+      H.assertEqual(Object.keys(TG.Core.MusicPlayer.TRACK_BY_ID).length, 21, 'All 21 music tracks (Main Menu + 6 games) should be registered');
 
       // Regression test: calling playTrack with the already-playing track must not reset stepIdx!
       const player = new TG.Core.MusicPlayer();
@@ -256,6 +298,23 @@
       for (let step = 0; step < stepsToExpire; step++) hard.update(0.05);
       H.assertEqual(hard.phase, 'ko', 'Timer reaching 0 must cause lava KO');
       H.assert(finished && finished.victory === false, 'KO callback should fire');
+
+      // Ultra mode: 5 sentence levels AND 1 wrong letter = instant lava KO!
+      let ultraFinished = null;
+      const ultra = new TG.Game.VolcanoPlatformer({
+        difficulty: 'ultra',
+        characterId: 'zoro',
+        rng: makeRng(7),
+        onFinish: (s) => { ultraFinished = s; }
+      });
+      H.assertEqual(ultra.maxLevel, 5, 'Volcano Ultra must have 5 levels');
+      for (let i = 0; i < 5; i++) {
+        H.assert(ultra.words[i].includes(' '), 'Volcano Ultra Level ' + (i + 1) + ' must be a sentence');
+      }
+      const badUltra = ultra.word[0] === 'z' ? 'q' : 'z';
+      ultra.handleChar(badUltra);
+      H.assertEqual(ultra.phase, 'ko', 'Volcano Ultra must KO immediately on 1 wrong letter');
+      H.assert(ultraFinished && ultraFinished.victory === false, 'Volcano Ultra KO callback should fire');
     });
 
     it('escapes through Stone Doorway after beating Level 20 on Easy', () => {
@@ -310,6 +369,28 @@
       H.assertEqual(g.lives, 0);
       H.assertEqual(g.phase, 'ko');
       H.assert(result && result.victory === false);
+
+      // Ultra mode: 5 sentence levels, 1 life (1-Hit KO!), and super-fast traps!
+      const hardRef = new TG.Game.PyramidDungeonCrawl({ difficulty: 'hard', characterId: 'sanji', rng: makeRng(21) });
+      let ultraRes = null;
+      const ultra = new TG.Game.PyramidDungeonCrawl({
+        difficulty: 'ultra',
+        characterId: 'sanji',
+        rng: makeRng(21),
+        onFinish: (s) => { ultraRes = s; }
+      });
+      H.assertEqual(ultra.maxLevel, 5, 'Pyramid Ultra must have 5 levels');
+      H.assertEqual(ultra.maxLives, 1, 'Pyramid Ultra must have 1 life (1-Hit KO)');
+      H.assertEqual(ultra.lives, 1);
+      H.assert(ultra.trapDuration < hardRef.trapDuration - 0.5, 'Pyramid Ultra traps must be super fast compared to Hard');
+      for (let i = 0; i < 5; i++) {
+        H.assert(ultra.words[i].includes(' '), 'Pyramid Ultra Level ' + (i + 1) + ' must be a sentence');
+      }
+      const badUltra = ultra.word[0] === 'z' ? 'q' : 'z';
+      ultra.handleChar(badUltra);
+      H.assertEqual(ultra.lives, 0);
+      H.assertEqual(ultra.phase, 'ko', 'Pyramid Ultra must 1-Hit KO on first trap hit');
+      H.assert(ultraRes && ultraRes.victory === false);
     });
 
     it('shuffles and reuses all 5 traps, uses sentences on all 5 Hard levels, and unlocks Treasure Chest on Level 5', () => {
@@ -511,6 +592,57 @@
       H.assertEqual(sanji._finisherType, 'sanji_diable');
       for (let s = 0; s < 14; s++) sanji.update(0.05);
       H.assertEqual(sanji._finisherRamHit, true, 'Sanji Diable Jambe must impact alien mid-sequence');
+    });
+
+    it('triggers Commander Cody DC-15 Blaster Barrage and Ronaldo Flaming Bicycle Kick finishers in Street Alien Fighter', () => {
+      const cody = new TG.Game.StreetAlienFighter({ difficulty: 'easy', characterId: 'cody', rng: makeRng(31) });
+      for (let i = 0; i < cody.word.length; i++) {
+        cody.handleChar(cody.word[i]);
+        H.assertEqual(cody.lastAttackType, 'punch', 'Commander Cody fires DC-15 blaster on every attack');
+      }
+      H.assertEqual(cody.phase, 'alien_ko');
+      H.assertEqual(cody._finisherActive, true, 'Cody last letter must trigger DC-15 Blaster Barrage');
+      H.assertEqual(cody._finisherType, 'cody_barrage');
+      for (let s = 0; s < 16; s++) cody.update(0.05);
+      H.assertEqual(cody._finisherRamHit, true, 'Cody Blaster Barrage must impact alien mid-sequence');
+
+      const ronaldo = new TG.Game.StreetAlienFighter({ difficulty: 'easy', characterId: 'ronaldo', rng: makeRng(31) });
+      for (let i = 0; i < ronaldo.word.length; i++) ronaldo.handleChar(ronaldo.word[i]);
+      H.assertEqual(ronaldo.phase, 'alien_ko');
+      H.assertEqual(ronaldo._finisherActive, true, 'Ronaldo last letter must trigger Flaming Bicycle Kick');
+      H.assertEqual(ronaldo._finisherType, 'ronaldo_bicycle');
+      for (let s = 0; s < 16; s++) ronaldo.update(0.05);
+      H.assertEqual(ronaldo._finisherRamHit, true, 'Ronaldo Flaming Bicycle Kick must impact alien mid-sequence');
+    });
+
+    it('triggers Link Hylian Shield Block + Master Sword Final Stab and Lil Timmy iPad Throw finishers in Street Alien Fighter', () => {
+      const link = new TG.Game.StreetAlienFighter({ difficulty: 'ultra', characterId: 'link', rng: makeRng(41) });
+      // Link starts combat, raises Hylian Shield with SPACE, and blocks an Ultra 1-Hit KO punch!
+      H.assertEqual(link.handleChar(link.word[0]).hit, true);
+      H.assertEqual(link.lastAttackType, 'punch', 'Link uses Master Sword slashes on every attack');
+      for (let s = 0; s < 14; s++) link.update(0.05); // 0.70s elapsed
+      H.assertEqual(link.handleChar(' ').shielded, true, 'SPACE must raise Link Hylian Shield');
+      for (let s = 0; s < 7; s++) link.update(0.05); // Alien strikes at 1.0s while shield is raised!
+      H.assertEqual(link.hp, 100, 'Link Hylian Shield must block 100% of damage even in Ultra 1-Hit KO');
+      H.assertEqual(link.phase, 'opening', 'Hylian Shield block must grant an instant 1.0s counter opening');
+
+      for (let i = 1; i < link.word.length; i++) {
+        link.handleChar(link.word[i]);
+        H.assertEqual(link.lastAttackType, 'punch', 'Link uses Master Sword slashes on every attack');
+      }
+      H.assertEqual(link.phase, 'alien_ko');
+      H.assertEqual(link._finisherActive, true, 'Link last letter must trigger Master Sword Final Stab');
+      H.assertEqual(link._finisherType, 'link_master_stab');
+      for (let s = 0; s < 16; s++) link.update(0.05);
+      H.assertEqual(link._finisherRamHit, true, 'Link Master Sword Stab must impact alien mid-sequence');
+
+      const timmy = new TG.Game.StreetAlienFighter({ difficulty: 'easy', characterId: 'lil_timmy', rng: makeRng(41) });
+      for (let i = 0; i < timmy.word.length; i++) timmy.handleChar(timmy.word[i]);
+      H.assertEqual(timmy.phase, 'alien_ko');
+      H.assertEqual(timmy._finisherActive, true, 'Lil Timmy last letter must trigger Giant iPad Throw');
+      H.assertEqual(timmy._finisherType, 'timmy_ipad');
+      for (let s = 0; s < 16; s++) timmy.update(0.05);
+      H.assertEqual(timmy._finisherRamHit, true, 'Lil Timmy iPad Throw must smash alien mid-sequence');
     });
   });
 
@@ -877,6 +1009,185 @@
       });
       const localScores = TG.Core.LeaderboardUtil.buildLocalFallbackScores(store.getProfiles());
       H.assert(localScores.length >= 1 && localScores[0].wpm === 44, 'Local fallback should surface recorded runs');
+      H.assertEqual(localScores[0].accuracy, 97, 'Local fallback must preserve exact real accuracy (97%), NEVER fake 100%!');
+      H.assertEqual(localScores[0].hero, 'Sanan', 'Local fallback must preserve exact hero used in that run');
+
+      // Accurate cross-game & cross-difficulty ranking:
+      // 1) Godly 1/1 & Ultra 3D Boss 1/1 & Hard 5/5 wins MUST rank above Easy 20/20 wins!
+      // 2) Clean accurate typer (50 WPM @ 100%) beats sloppy key-masher (55 WPM @ 70%)!
+      // 3) Exact ties share identical competition rank (1, 1, 3)!
+      const fairMix = [
+        { playerId: 'plr_easy1111', name: 'EasyWin', game: 'platformer', difficulty: 'easy', hero: 'Sanan', wpm: 45, accuracy: 96, level: 20, victory: true },
+        { playerId: 'plr_hard2222', name: 'HardWin', game: 'platformer', difficulty: 'hard', hero: 'Zoro', wpm: 45, accuracy: 96, level: 5, victory: true },
+        { playerId: 'plr_boss3333', name: 'BossWin', game: 'boss3d', difficulty: 'ultra', hero: 'Link', wpm: 50, accuracy: 100, level: 1, victory: true },
+        { playerId: 'plr_mash4444', name: 'Masher', game: 'boss3d', difficulty: 'ultra', hero: 'Cody', wpm: 55, accuracy: 70, level: 1, victory: true },
+        { playerId: 'plr_godly555', name: 'GodlyWin', game: 'dash', difficulty: 'godly', hero: 'Monkey D. Luffy', wpm: 48, accuracy: 95, level: 1, victory: true }
+      ];
+      const allRanked = client.rankWithStats(fairMix, { game: 'all', difficulty: 'all', limit: 10, playerId: 'plr_hard2222' });
+      H.assertEqual(allRanked.rows[0].name, 'GodlyWin', 'Godly 1/1 clear must rank #1 over Easy 20/20');
+      H.assertEqual(allRanked.rows[1].name, 'BossWin', 'Accurate 50 WPM @ 100% Ultra clear must beat sloppy 55 WPM @ 70%');
+      H.assertEqual(allRanked.rows[2].name, 'Masher', 'Ultra clear must rank above Hard clear');
+      H.assertEqual(allRanked.rows[3].name, 'HardWin', 'Hard 5/5 clear must rank above Easy 20/20 clear');
+      H.assertEqual(allRanked.rows[4].name, 'EasyWin');
+      H.assertEqual(allRanked.myBestRank, 4, 'rankWithStats must report exact rank for active player');
+
+      const tieTest = client.filterAndRank([
+        { playerId: 'plr_tie11111', name: 'A', game: 'boss3d', difficulty: 'easy', hero: 'Link', wpm: 50, accuracy: 98, level: 1, victory: true },
+        { playerId: 'plr_tie22222', name: 'B', game: 'boss3d', difficulty: 'easy', hero: 'Luffy', wpm: 50, accuracy: 98, level: 1, victory: true },
+        { playerId: 'plr_tie33333', name: 'C', game: 'boss3d', difficulty: 'easy', hero: 'Zoro', wpm: 42, accuracy: 95, level: 1, victory: true }
+      ], { game: 'boss3d', difficulty: 'easy', limit: 10 });
+      H.assertEqual(tieTest[0].rank, 1);
+      H.assertEqual(tieTest[1].rank, 1, 'Exact tie must share #1 competition rank');
+      H.assertEqual(tieTest[2].rank, 3, 'Next rank after a 2-way tie for #1 must be #3');
+    });
+  });
+
+  H.describe('Game 6: 3D Boss Arena (1-Level 3D Boss, WASD/Arrows Move, SPACE Dodge & 5-Game Unlock)', (it) => {
+    it('enforces 5-game unlock rule, 1-level 3D boss fight with no spaces, smart WASD movement, and SPACE invincible dodge', () => {
+      // 1. Unlock rule: must beat all 5 games once (platformer, dungeon, fighter, shooter, dash)
+      const store = new TG.Core.StorageManager(makeMemoryStorage(), 'test_boss3d_unlock');
+      const prof = store.getActiveProfile();
+      H.assertEqual(TG.Game.Characters.getClearedGamesCount(prof), 0);
+      const fiveGames = ['platformer', 'dungeon', 'fighter', 'shooter', 'dash'];
+      for (let i = 0; i < fiveGames.length; i++) {
+        H.assert(TG.Game.Characters.getClearedGamesCount(prof) < 5, 'Game 6 must stay locked before all 5 games are beaten');
+        store.recordRun({
+          gameId: fiveGames[i],
+          difficulty: 'easy',
+          characterId: 'sanan',
+          victory: true,
+          levelReached: 1,
+          maxLevel: 1,
+          wpm: 40,
+          accuracy: 98,
+          wordsCompleted: 5,
+          correctKeys: 30,
+          totalKeys: 31,
+          durationSec: 20
+        });
+      }
+      H.assertEqual(TG.Game.Characters.getClearedGamesCount(prof), 5, 'Beating all 5 games once must unlock Game 6 (5/5)');
+
+      // 2. Difficulty hearts & pure no-space words so SPACE is 100% dedicated to 3D Dodge!
+      const ez = new TG.Game.Boss3DArena({ difficulty: 'easy', characterId: 'sanan', rng: makeRng(61) });
+      const hd = new TG.Game.Boss3DArena({ difficulty: 'hard', characterId: 'luffy_g5', rng: makeRng(62) });
+      const ul = new TG.Game.Boss3DArena({ difficulty: 'ultra', characterId: 'black_nika', rng: makeRng(63) });
+      H.assertEqual(ez.maxLevel, 1, 'Game 6 must be a 1-level boss fight');
+      H.assertEqual(ez.maxLives, 5, 'Easy must start with 5 hearts');
+      H.assertEqual(hd.maxLives, 3, 'Hard must start with 3 hearts');
+      H.assertEqual(ul.maxLives, 1, 'Ultra must be 1-Hit KO (1 heart)');
+      for (let i = 0; i < ez.words.length; i++) {
+        H.assert(!ez.words[i].includes(' '), 'Game 6 words must not include spaces so SPACE always dodges');
+      }
+
+      // 3. Smart WASD: non-expected W/A/S/D moves the player in 3D with ZERO typo penalty!
+      const startX = ez.playerX;
+      const moveKey = ez.word[0] === 'd' ? 'a' : 'd';
+      const moveRes = ez.handleChar(moveKey);
+      H.assertEqual(moveRes.moved, true, 'Non-expected WASD key must move hero in 3D');
+      H.assertEqual(ez.metrics.wrongKeys, 0, 'WASD movement must NOT count as a typing mistake');
+      H.assert(ez.playerX !== startX, 'Player 3D X coordinate must change on A/D movement');
+
+      // 4. SPACE triggers 3D Dodge Roll with invulnerability frames blocking boss attacks!
+      const dodgeRes = ul.handleChar(' ');
+      H.assertEqual(dodgeRes.dodged, true, 'SPACE must trigger 3D Dodge Roll');
+      H.assert(ul._dodgeTimer > 0 && ul._invulnTimer > 0, 'Dodge must grant active dodge & invulnerability timers');
+      // Place an exploding meteor right on top of player while invulnerable -> 0 damage!
+      ul._hazards.push({
+        type: 'meteor',
+        x: ul.playerX,
+        z: ul.playerZ,
+        radius: 2.5,
+        timer: 0.01,
+        duration: 1.0,
+        hitPlayer: false
+      });
+      ul.update(0.05);
+      H.assertEqual(ul.lives, 1, 'Invincible 3D Dodge must block incoming boss meteor even in Ultra 1-Hit KO!');
+      H.assertEqual(ul.phase, 'fighting');
+
+      // 5. Typing all boss words attacks Omega Overlord 3D and triggers victory!
+      let bossSummary = null;
+      const winRun = new TG.Game.Boss3DArena({
+        difficulty: 'easy',
+        characterId: 'link',
+        rng: makeRng(64),
+        onFinish: (res) => { bossSummary = res; }
+      });
+      const initialHp = winRun.bossHp;
+      while (winRun.phase === 'fighting') {
+        const w = winRun.word;
+        for (let i = 0; i < w.length; i++) {
+          H.assertEqual(winRun.handleChar(w[i]).hit, true);
+        }
+      }
+      H.assert(winRun.bossHp === 0 && initialHp > 0, 'Typing attacks must drain Omega Overlord 3D HP to 0');
+      H.assertEqual(winRun.phase, 'boss_explode');
+      for (let s = 0; s < 40; s++) winRun.update(0.05);
+      H.assertEqual(winRun.phase, 'victory');
+      H.assert(bossSummary && bossSummary.victory === true && bossSummary.levelReached === 1);
+
+      // Recording Boss 3D clear unlocks boss3d_clear achievement AND BOTH Omega Overlord & Doctor Doom!
+      H.assertEqual(TG.Game.Characters.isUnlocked('omega_overlord', prof), false, 'Omega Overlord starts locked before beating Game 6');
+      H.assertEqual(TG.Game.Characters.isUnlocked('dr_doom', prof), false, 'Doctor Doom starts locked before beating Game 6');
+      H.assertEqual(store.setSelectedCharacter('omega_overlord'), false, 'Locked Omega Overlord cannot be equipped');
+      H.assertEqual(store.setSelectedCharacter('dr_doom'), false, 'Locked Doctor Doom cannot be equipped');
+      const recBoss = store.recordRun({
+        gameId: 'boss3d',
+        difficulty: 'easy',
+        characterId: 'link',
+        victory: true,
+        levelReached: 1,
+        maxLevel: 1,
+        wpm: 45,
+        accuracy: 97,
+        wordsCompleted: winRun.words.length,
+        correctKeys: 60,
+        totalKeys: 62,
+        durationSec: 25
+      });
+      H.assert(recBoss.newlyUnlocked.some((a) => a.id === 'boss3d_clear'), 'Beating Game 6 must unlock 3D Titan Slayer achievement');
+      H.assert(recBoss.newlyUnlockedHeroes.includes('Omega Overlord'), 'Beating Game 6 must announce Omega Overlord unlock');
+      H.assert(recBoss.newlyUnlockedHeroes.includes('Doctor Doom'), 'Beating Game 6 must announce Doctor Doom unlock');
+      H.assertEqual(TG.Game.Characters.isUnlocked('omega_overlord', prof), true);
+      H.assertEqual(TG.Game.Characters.isUnlocked('dr_doom', prof), true);
+      H.assertEqual(store.setSelectedCharacter('omega_overlord'), true, 'Unlocked Omega Overlord must be selectable');
+      H.assertEqual(store.setSelectedCharacter('dr_doom'), true, 'Unlocked Doctor Doom must be selectable');
+
+      // Both Game 6 unlockable heroes trigger epic finishers in Street Alien Fighter!
+      const omegaFight = new TG.Game.StreetAlienFighter({ difficulty: 'easy', characterId: 'omega_overlord', rng: makeRng(71) });
+      for (let i = 0; i < omegaFight.word.length; i++) omegaFight.handleChar(omegaFight.word[i]);
+      H.assertEqual(omegaFight.phase, 'alien_ko');
+      H.assertEqual(omegaFight._finisherType, 'omega_orbital', 'Omega Overlord must trigger Omega Orbital Sky Laser finisher');
+      for (let s = 0; s < 16; s++) omegaFight.update(0.05);
+      H.assertEqual(omegaFight._finisherRamHit, true, 'Omega Orbital Laser must impact mid-sequence');
+
+      const doomFight = new TG.Game.StreetAlienFighter({ difficulty: 'easy', characterId: 'dr_doom', rng: makeRng(71) });
+      for (let i = 0; i < doomFight.word.length; i++) doomFight.handleChar(doomFight.word[i]);
+      H.assertEqual(doomFight.phase, 'alien_ko');
+      H.assertEqual(doomFight._finisherType, 'doom_mech_bot', 'Doctor Doom must trigger Giant Doombot Mech finisher');
+      for (let s = 0; s < 16; s++) doomFight.update(0.05);
+      H.assertEqual(doomFight._finisherRamHit, true, 'Giant Doombot Mega-Laser must impact mid-sequence');
+
+      // 6. All 16 characters render cleanly!
+      const c = document.createElement('canvas');
+      c.width = 640;
+      c.height = 360;
+      const gCtx = c.getContext('2d');
+      const roster = TG.Game.Characters.ROSTER;
+      H.assertEqual(roster.length, 16);
+      for (let i = 0; i < roster.length; i++) {
+        const ch = roster[i];
+        const st = TG.Game.Boss3DArena.getHero3DStyle(ch.id);
+        H.assert(st && Array.isArray(st.torso) && st.torso.length === 3, ch.id + ' must have valid 3D torso RGB');
+        TG.Game.Boss3DArena.drawHero3D(gCtx, ch.id, 0, 0, 3.6, {
+          W: 640, H: 360, camX: 0, camY: 3.55, camZ: -4.6, time: 1.2, pose: 'punch', isMoving: true, walkPhase: 2.0
+        });
+      }
+      H.assert(TG.Game.Boss3DArena.getHero3DStyle('lil_timmy').scale < 0.65, 'Lil Timmy must stay half-size in 3D too');
+      H.assertEqual(TG.Game.Boss3DArena.getHero3DStyle('luffy').headgear, 'straw_hat');
+      H.assertEqual(TG.Game.Boss3DArena.getHero3DStyle('link').shield, 'hylian_shield');
+      H.assertEqual(TG.Game.Boss3DArena.getHero3DStyle('black_nika').weapon, 'lightning_sword');
     });
   });
 

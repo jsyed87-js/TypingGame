@@ -101,6 +101,60 @@
       unlockRule: 'starter'
     },
     {
+      id: 'cody',
+      name: 'Commander Cody',
+      role: '212th Clone Commander',
+      outfit: '212th Orange & White Clone Armor, Helmet Visor, Jetpack & DC-15 Blaster!',
+      accentColor: '#f97316',
+      secondaryColor: '#38bdf8',
+      unlockRule: 'starter'
+    },
+    {
+      id: 'ronaldo',
+      name: 'Ronaldo',
+      role: 'Soccer Legend #7',
+      outfit: 'Crimson & Green #7 Soccer Kit, Gold Cleats & Flaming Bicycle Kick!',
+      accentColor: '#dc2626',
+      secondaryColor: '#facc15',
+      unlockRule: 'starter'
+    },
+    {
+      id: 'link',
+      name: 'Link',
+      role: 'Hero of Time',
+      outfit: 'Green Tunic & Cap, Master Sword, Hylian Shield & Final Master Sword Stab!',
+      accentColor: '#16a34a',
+      secondaryColor: '#facc15',
+      unlockRule: 'clear_dash_any'
+    },
+    {
+      id: 'lil_timmy',
+      name: 'Lil Timmy',
+      role: 'Tiny iPad Kid',
+      outfit: 'Half-Size Kid, Spinning Propeller Cap, Oversized Glasses & iPad Throw!',
+      accentColor: '#38bdf8',
+      secondaryColor: '#facc15',
+      unlockRule: 'starter'
+    },
+    {
+      id: 'omega_overlord',
+      name: 'Omega Overlord',
+      role: '3D Arena Titan',
+      outfit: 'Floating Obsidian Core, Orbiting Gyro Rings, Crimson Eye & Orbital Sky Laser!',
+      accentColor: '#8b5cf6',
+      secondaryColor: '#38bdf8',
+      unlockRule: 'clear_boss3d'
+    },
+    {
+      id: 'dr_doom',
+      name: 'Doctor Doom',
+      role: 'Iron Sovereign',
+      outfit: 'Silver Iron Mask, Emerald Hooded Cloak, Arcane Gauntlets & Giant Doombot Mech!',
+      accentColor: '#16a34a',
+      secondaryColor: '#cbd5e1',
+      unlockRule: 'clear_boss3d'
+    },
+    {
       id: 'custom',
       name: 'Custom Hero',
       role: 'Your Custom Creation',
@@ -240,11 +294,26 @@
   function isUnlocked(charId, profile) {
     const def = ROSTER.find((c) => c.id === charId);
     if (!def || def.unlockRule === 'starter') return true;
+    if (profile && Array.isArray(profile.unlockedSecrets) && profile.unlockedSecrets.includes(charId)) {
+      return true;
+    }
     const clearedCount = getClearedGamesCount(profile);
     if (def.unlockRule === 'clear_1_game') return clearedCount >= 1;
     if (def.unlockRule === 'clear_all_3_games') return clearedCount >= 3;
     if (def.unlockRule === 'clear_dash_godly') {
       return Boolean(profile && profile.bestByMode && profile.bestByMode['dash:godly'] && profile.bestByMode['dash:godly'].clears > 0);
+    }
+    if (def.unlockRule === 'clear_dash_any') {
+      if (!profile || !profile.bestByMode) return false;
+      return ['dash:easy', 'dash:ultra', 'dash:godly'].some(
+        (k) => profile.bestByMode[k] && profile.bestByMode[k].clears > 0
+      );
+    }
+    if (def.unlockRule === 'clear_boss3d') {
+      if (!profile || !profile.bestByMode) return false;
+      return ['boss3d:easy', 'boss3d:hard', 'boss3d:ultra'].some(
+        (k) => profile.bestByMode[k] && profile.bestByMode[k].clears > 0
+      );
     }
     return true;
   }
@@ -267,6 +336,12 @@
     }
     if (def.unlockRule === 'clear_dash_godly') {
       return 'Beat Geometry Dash on GODLY mode (with Luffy) to unlock!';
+    }
+    if (def.unlockRule === 'clear_dash_any') {
+      return 'Beat Geometry Dash once on ANY mode to unlock!';
+    }
+    if (def.unlockRule === 'clear_boss3d') {
+      return 'Beat Game 6 (3D Boss Arena) on ANY mode to unlock!';
     }
     return 'Unlocked';
   }

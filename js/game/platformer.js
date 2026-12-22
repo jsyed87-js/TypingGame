@@ -37,7 +37,7 @@
      * @param {Function} [opts.rng] Optional deterministic RNG for tests
      */
     constructor(opts) {
-      assertOneOf(opts.difficulty, ['easy', 'hard'], 'platformer difficulty');
+      assertOneOf(opts.difficulty, ['easy', 'hard', 'ultra'], 'platformer difficulty');
       this.gameId = 'platformer';
       this.difficulty = opts.difficulty;
       this.characterId = opts.characterId || 'sir_harrington';
@@ -45,8 +45,8 @@
       this.onFinish = typeof opts.onFinish === 'function' ? opts.onFinish : null;
       this._rng = opts.rng || Math.random;
 
-      this.maxLevel = this.difficulty === 'hard' ? HARD_MAX_LEVEL : EASY_MAX_LEVEL;
-      this.retypeDuration = this.difficulty === 'hard' ? 5.0 : 10.0;
+      this.maxLevel = (this.difficulty === 'hard' || this.difficulty === 'ultra') ? HARD_MAX_LEVEL : EASY_MAX_LEVEL;
+      this.retypeDuration = (this.difficulty === 'hard' || this.difficulty === 'ultra') ? 5.0 : 10.0;
       this.words = TG.Game.WordBank.generateRunWords(this.maxLevel, this.difficulty, this._rng, 'platformer');
       this.metrics = new TG.Game.TypingMetrics();
 
@@ -146,10 +146,10 @@
       this.heroY = this.platforms[0].y;
       this.heroFacing = 1;
 
-      // Lava starts safely below hero; speed scales smoothly across Easy (20 levels) or Hard (5 levels)
+      // Lava starts safely below hero; speed scales across Easy (20 levels), Hard (5 sentences), and Ultra (5 sentences, 1 wrong = KO!)
       this.lavaY = 175;
-      const baseSpeed = this.difficulty === 'hard' ? 35 : 21;
-      const levelRamp = (levelNum - 1) * (this.difficulty === 'hard' ? 4.5 : 0.85);
+      const baseSpeed = this.difficulty === 'ultra' ? 40 : (this.difficulty === 'hard' ? 35 : 21);
+      const levelRamp = (levelNum - 1) * (this.difficulty === 'ultra' ? 5.0 : (this.difficulty === 'hard' ? 4.5 : 0.85));
       this.lavaSpeed = baseSpeed + levelRamp;
 
       this.cameraY = this.heroY - 260;
@@ -248,8 +248,13 @@
         return { hit: true };
       }
 
-      // Wrong letter -> hero stumbles, buzz sound, stays on rock while lava keeps rising!
+      // Wrong letter -> ULTRA mode: 1 wrong letter = instant lava KO!
+      // Easy/Hard: hero stumbles, buzz sound, stays on rock while lava keeps rising!
       this.metrics.recordWrong();
+      if (this.difficulty === 'ultra') {
+        this._triggerKO();
+        return { hit: false };
+      }
       this._stumbleTimer = 0.28;
       this._shakeTimer = 0.18;
       TG.Core.audio.playStumble();
@@ -392,6 +397,8 @@
      */
     getHudState() {
       const isRetype = this.phase === 'retype';
+      const isUltra = this.difficulty === 'ultra';
+      const ultraPrefix = isUltra ? 'ULTRA (1 WRONG = KO!) • ' : '';
       return {
         level: this.level,
         maxLevel: this.maxLevel,
@@ -401,10 +408,10 @@
         phase: this.phase,
         bannerText: isRetype
           ? (this.word.includes(' ')
-              ? 'FINAL BOSS RE-TYPE! Finish the sentence in ' + this.retypeTimer.toFixed(1) + 's!'
-              : 'SPEED RE-TYPE! Type "' + this.word.toUpperCase() + '" in ' + this.retypeTimer.toFixed(1) + 's!')
-          : (this.level === this.maxLevel ? 'FINAL LEVEL ' + this.maxLevel + '! Reach the Stone Doorway!' : 'Climb the volcano rocks before the lava catches you!'),
-        bannerUrgent: isRetype,
+              ? ultraPrefix + (this.level === this.maxLevel ? 'FINAL BOSS RE-TYPE!' : 'SPEED RE-TYPE!') + ' Finish the sentence in ' + this.retypeTimer.toFixed(1) + 's!'
+              : ultraPrefix + 'SPEED RE-TYPE! Type "' + this.word.toUpperCase() + '" in ' + this.retypeTimer.toFixed(1) + 's!')
+          : ultraPrefix + (this.level === this.maxLevel ? 'FINAL LEVEL ' + this.maxLevel + '! Reach the Stone Doorway!' : 'Climb the volcano rocks before the lava catches you!'),
+        bannerUrgent: isRetype || isUltra,
         timerText: isRetype ? this.retypeTimer.toFixed(1) + 's' : null,
         wpm: this.metrics.getWpm(),
         accuracy: this.metrics.getAccuracy()
@@ -483,27 +490,50 @@
         }
       }
 
-      // Draw Hero first, then connect Luffy's stretched real front arm cleanly out of his sleeve!
+      // Draw Hero (for Black Nika, stretch his shadow tail from behind to coil onto the platform;
+      // for Luffy & Gear 5, connect their stretched front arm cleanly out of their sleeve!)
       const isStretchy = TG.Game.Characters.isStretchy(this.characterId);
       const stretchingNow = isStretchy && this._jumpActive;
+      const isNikaTailGrab = this.characterId === 'black_nika';
 
       let pose = 'idle';
       if (this.phase === 'ko') pose = 'ko';
       else if (this.phase === 'level_clear' || this.phase === 'victory') pose = 'victory';
       else if (this.phase === 'escape') pose = 'run';
       else if (this._stumbleTimer > 0) pose = 'hurt';
-      else if (this._jumpActive) pose = isStretchy ? 'idle' : 'jump';
+      else if (this._jumpActive) pose = isStretchy ? (isNikaTailGrab ? 'jump' : 'idle') : 'jump';
+
+      const reachPct = stretchingNow ? (this._jumpT < 0.35 ? TG.Util.clamp(this._jumpT / 0.25, 0.15, 1) : 1) : 0;
+
+      // Draw Black Nika's stretched shadow tail BEHIND him anchoring at his lower back!
+      if (stretchingNow && isNikaTailGrab) {
+        const tailBaseX = this.heroX - (this.heroFacing * 15);
+        const tailBaseY = this.heroY - 22;
+        const tipX = TG.Util.lerp(tailBaseX, this._jumpToX, reachPct);
+        const tipY = TG.Util.lerp(tailBaseY, this._jumpToY + 4, reachPct);
+        TG.Game.Sprites.drawStretchyArm(ctx, tailBaseX, tailBaseY, tipX, tipY, {
+          variant: 'black_nika',
+          isGrab: true,
+          isTail: true
+        });
+        if (this._grabLetter && reachPct >= 0.85) {
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 20px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(this._grabLetter, tipX, tipY - 16);
+        }
+      }
 
       TG.Game.Sprites.drawHero(ctx, this.characterId, this.heroX, this.heroY, {
         scale: 3.1,
         pose,
         time: this.time,
         facing: this.heroFacing,
-        hideFrontArm: stretchingNow
+        hideFrontArm: stretchingNow && !isNikaTailGrab,
+        hideTail: stretchingNow && isNikaTailGrab
       });
 
-      if (stretchingNow) {
-        const reachPct = this._jumpT < 0.35 ? TG.Util.clamp(this._jumpT / 0.25, 0.15, 1) : 1;
+      if (stretchingNow && !isNikaTailGrab) {
         const shX = this.heroX + (this.heroFacing * 17);
         const shY = this.heroY - 34;
         const handX = TG.Util.lerp(shX, this._jumpToX, reachPct);

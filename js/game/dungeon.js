@@ -35,7 +35,7 @@
      * @param {Function} [opts.rng]
      */
     constructor(opts) {
-      assertOneOf(opts.difficulty, ['easy', 'hard'], 'dungeon difficulty');
+      assertOneOf(opts.difficulty, ['easy', 'hard', 'ultra'], 'dungeon difficulty');
       this.gameId = 'dungeon';
       this.difficulty = opts.difficulty;
       this.characterId = opts.characterId || 'sir_harrington';
@@ -43,9 +43,9 @@
       this.onFinish = typeof opts.onFinish === 'function' ? opts.onFinish : null;
       this._rng = opts.rng || Math.random;
 
-      this.maxLevel = this.difficulty === 'hard' ? HARD_MAX_LEVEL : EASY_MAX_LEVEL;
-      this.maxLives = MAX_LIVES;
-      this.lives = MAX_LIVES;
+      this.maxLevel = (this.difficulty === 'hard' || this.difficulty === 'ultra') ? HARD_MAX_LEVEL : EASY_MAX_LEVEL;
+      this.maxLives = this.difficulty === 'ultra' ? 1 : MAX_LIVES;
+      this.lives = this.maxLives;
       this.words = TG.Game.WordBank.generateRunWords(this.maxLevel, this.difficulty, this._rng, 'dungeon');
       this.metrics = new TG.Game.TypingMetrics();
 
@@ -83,10 +83,13 @@
       this._dodgeAnim = 0;
       this._hurtAnim = 0;
 
-      // Trap closing speed scales smoothly with difficulty across Easy (20 levels) or Hard (5 levels)
-      const baseDur = this.difficulty === 'hard' ? 2.85 : 4.4;
-      const ramp = (levelNum - 1) * (this.difficulty === 'hard' ? 0.22 : 0.085);
-      this.trapDuration = Math.max(this.difficulty === 'hard' ? 1.65 : 2.5, baseDur - ramp);
+      // Trap closing speed scales across Easy (20 levels), Hard (5 sentence levels), and super-fast Ultra (5 sentence levels, 1-Hit KO!)
+      const isUltra = this.difficulty === 'ultra';
+      const isHard = this.difficulty === 'hard';
+      const baseDur = isUltra ? 1.85 : (isHard ? 2.85 : 4.4);
+      const ramp = (levelNum - 1) * (isUltra ? 0.14 : (isHard ? 0.22 : 0.085));
+      const minDur = isUltra ? 1.25 : (isHard ? 1.65 : 2.5);
+      this.trapDuration = Math.max(minDur, baseDur - ramp);
 
       this._spawnNextTrap();
     }
@@ -276,9 +279,10 @@
         trapType: this.trapType,
         bannerText:
           this.phase === 'running'
-            ? 'Watch out: ' + TRAP_LABELS[this.trapType] + '! Type the next letter to dodge!'
-            : (this.phase === 'treasure' ? 'PHARAOH TREASURE UNLOCKED!' : 'Pyramid Chamber Clear!'),
-        bannerUrgent: this.trapProgress > 0.72 && this.phase === 'running',
+            ? (this.difficulty === 'ultra' ? 'ULTRA (1-HIT KO!) • Super-Fast ' : 'Watch out: ') +
+              TRAP_LABELS[this.trapType] + '! Type the next letter to dodge!'
+            : (this.phase === 'ko' ? 'TRAP HIT! KNOCKED OUT!' : (this.phase === 'treasure' ? 'PHARAOH TREASURE UNLOCKED!' : 'Pyramid Chamber Clear!')),
+        bannerUrgent: (this.trapProgress > 0.72 || this.difficulty === 'ultra') && this.phase === 'running',
         wpm: this.metrics.getWpm(),
         accuracy: this.metrics.getAccuracy()
       };

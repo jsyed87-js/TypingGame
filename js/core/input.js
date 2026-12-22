@@ -11,8 +11,13 @@
   class InputController {
     constructor() {
       this._activeHandler = null;
+      this._heldKeys = new Set();
       this._boundKeyDown = this._onKeyDown.bind(this);
+      this._boundKeyUp = this._onKeyUp.bind(this);
+      this._boundBlur = this._onBlur.bind(this);
       global.addEventListener('keydown', this._boundKeyDown);
+      global.addEventListener('keyup', this._boundKeyUp);
+      global.addEventListener('blur', this._boundBlur);
     }
 
     /**
@@ -21,6 +26,32 @@
      */
     setGameplayHandler(handler) {
       this._activeHandler = typeof handler === 'function' ? handler : null;
+      this._heldKeys.clear();
+    }
+
+    /**
+     * Read current normalized 2D movement vector from held Arrow keys or WASD keys.
+     * Used by 3D Boss Arena so players can smoothly move while typing!
+     * @returns {{dx: number, dz: number}}
+     */
+    getMoveVector() {
+      let dx = 0;
+      let dz = 0;
+      if (this._heldKeys.has('arrowleft') || this._heldKeys.has('a')) dx -= 1;
+      if (this._heldKeys.has('arrowright') || this._heldKeys.has('d')) dx += 1;
+      if (this._heldKeys.has('arrowup') || this._heldKeys.has('w')) dz += 1;
+      if (this._heldKeys.has('arrowdown') || this._heldKeys.has('s')) dz -= 1;
+      return { dx, dz };
+    }
+
+    _onKeyUp(event) {
+      if (event && event.key) {
+        this._heldKeys.delete(event.key.toLowerCase());
+      }
+    }
+
+    _onBlur() {
+      this._heldKeys.clear();
     }
 
     /**
@@ -41,6 +72,22 @@
       if (!this._activeHandler) return;
       if (this._isEditableTarget(event.target)) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const lowerKey = event.key ? event.key.toLowerCase() : '';
+      if (
+        lowerKey === 'arrowup' ||
+        lowerKey === 'arrowdown' ||
+        lowerKey === 'arrowleft' ||
+        lowerKey === 'arrowright'
+      ) {
+        event.preventDefault();
+        this._heldKeys.add(lowerKey);
+        return;
+      }
+
+      if (lowerKey === 'w' || lowerKey === 'a' || lowerKey === 's' || lowerKey === 'd') {
+        this._heldKeys.add(lowerKey);
+      }
 
       // Ignore held-key auto-repeat during typing so kids don't accidentally spam typos.
       if (event.repeat) {
@@ -64,7 +111,7 @@
         this._activeHandler({
           type: 'char',
           key: event.key,
-          lower: event.key.toLowerCase(),
+          lower: lowerKey,
           rawEvent: event
         });
         return;

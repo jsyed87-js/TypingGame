@@ -260,6 +260,88 @@
     }
 
     /**
+     * Rapid-fire DC-15 Republic blaster barrage SFX for Commander Cody's finisher!
+     */
+    playCodyBarrage() {
+      for (let i = 0; i < 5; i++) {
+        const d = i * 0.085;
+        this._tone({ type: 'sawtooth', freq: 1120 - i * 45, endFreq: 240, duration: 0.08, delay: d, gain: 0.17 });
+        this._tone({ type: 'square', freq: 760, endFreq: 190, duration: 0.065, delay: d + 0.015, gain: 0.10 });
+      }
+    }
+
+    /**
+     * Supercharged cyan plasma explosion boom for Commander Cody's barrage finale!
+     */
+    playCodyBlastImpact() {
+      this._noise(0.32, 0.36, 1700);
+      this._tone({ type: 'sawtooth', freq: 360, endFreq: 56, duration: 0.34, gain: 0.26 });
+      this._tone({ type: 'triangle', freq: 620, endFreq: 110, duration: 0.24, delay: 0.05, gain: 0.18 });
+    }
+
+    /**
+     * Athletic soccer ball pop & flaming volley launch for Ronaldo's Flaming Bicycle Kick!
+     */
+    playBicycleLaunch() {
+      this._tone({ type: 'sine', freq: 190, endFreq: 420, duration: 0.16, gain: 0.22 });
+      this._noise(0.22, 0.20, 1400);
+      this._tone({ type: 'sawtooth', freq: 260, endFreq: 740, duration: 0.24, delay: 0.12, gain: 0.17 });
+    }
+
+    /**
+     * Heroic golden Triforce shimmer for Link's Ocarina of Time Master Sword leap!
+     */
+    playLinkCharge() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, idx) => {
+        this._tone({ type: 'triangle', freq: f, endFreq: f * 1.04, duration: 0.14, delay: idx * 0.06, gain: 0.16 });
+      });
+    }
+
+    /**
+     * Dramatic Ocarina of Time Master Sword final stab impact + sacred light boom!
+     */
+    playLinkFinalStab() {
+      this._noise(0.28, 0.36, 2600);
+      this._tone({ type: 'sawtooth', freq: 880, endFreq: 140, duration: 0.30, gain: 0.25 });
+      this._tone({ type: 'triangle', freq: 1318.5, endFreq: 659.25, duration: 0.32, delay: 0.04, gain: 0.20 });
+    }
+
+    /**
+     * Hilarious cartoon zip-whoosh when tiny Lil Timmy yeets his giant iPad!
+     */
+    playIpadThrow() {
+      this._tone({ type: 'sine', freq: 280, endFreq: 980, duration: 0.22, gain: 0.18 });
+      this._noise(0.16, 0.16, 2000);
+    }
+
+    /**
+     * Cartoon glass-crack + tablet bonk when Lil Timmy's iPad smashes the alien!
+     */
+    playIpadSmash() {
+      this._noise(0.26, 0.38, 3800);
+      this._tone({ type: 'square', freq: 520, endFreq: 120, duration: 0.18, gain: 0.24 });
+      this._tone({ type: 'triangle', freq: 1650, endFreq: 920, duration: 0.12, delay: 0.03, gain: 0.18 });
+      this._tone({ type: 'triangle', freq: 2100, endFreq: 1180, duration: 0.12, delay: 0.07, gain: 0.14 });
+    }
+
+    /**
+     * Snappy 3D dodge roll / dash swoosh for Game 6: 3D Boss Arena!
+     */
+    playDodgeRoll() {
+      this._noise(0.14, 0.22, 2200);
+      this._tone({ type: 'sine', freq: 420, endFreq: 880, duration: 0.14, gain: 0.16 });
+    }
+
+    /**
+     * Ominous 3D boss attack telegraph alert chime!
+     */
+    playBossAlert() {
+      this._tone({ type: 'sawtooth', freq: 240, endFreq: 180, duration: 0.16, gain: 0.15 });
+      this._tone({ type: 'square', freq: 480, endFreq: 360, duration: 0.14, delay: 0.08, gain: 0.12 });
+    }
+
+    /**
      * Crisp arcade twin-plasma laser zap for Space Starfighter!
      */
     playLaser(pitchStep) {

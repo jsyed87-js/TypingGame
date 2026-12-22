@@ -223,16 +223,25 @@
         continue;
       }
 
-      // Final level in Hard (and Ultra / Godly) mode is a themed long boss sentence!
-      if (lvl === levelCount && (difficulty === 'hard' || difficulty === 'ultra' || difficulty === 'godly')) {
+      // Final level in Hard (and Ultra / Godly) mode is a themed long boss sentence
+      // (except boss3d, which uses pure single power-words so SPACE is 100% dedicated to 3D Dodge!)
+      if (
+        gameId !== 'boss3d' &&
+        lvl === levelCount &&
+        (difficulty === 'hard' || difficulty === 'ultra' || difficulty === 'godly')
+      ) {
         const sentences = FINAL_SENTENCES[gameId] || FINAL_SENTENCES.platformer;
         const pick = sentences[Math.floor(rand() * sentences.length)];
         words.push(pick);
         continue;
       }
 
-      // First three games (Volcano, Pyramid, Street Fighter) use themed sentences on EVERY level in Hard mode!
-      if (difficulty === 'hard' && hardGamePools) {
+      // Games 1-3 use themed sentences on EVERY level in Hard mode;
+      // Volcano (platformer) & Pyramid (dungeon) also use 5 themed sentence levels in Ultra mode!
+      const useHardSentences =
+        hardGamePools &&
+        (difficulty === 'hard' || (difficulty === 'ultra' && (gameId === 'platformer' || gameId === 'dungeon')));
+      if (useHardSentences) {
         const tierList = lvl <= Math.ceil((levelCount - 1) / 2) ? hardGamePools.early : hardGamePools.mid;
         const nextSentence = tierList.shift() || hardGamePools.mid.shift() || hardGamePools.early.shift();
         if (nextSentence) {

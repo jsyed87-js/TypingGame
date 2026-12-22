@@ -60,14 +60,15 @@
    * @property {PlayerProfile[]} profiles
    */
 
-  const VALID_CHARACTERS = ['sir_harrington', 'ninja', 'sanan', 'luffy', 'luffy_g5', 'black_nika', 'zoro', 'sanji', 'chopper', 'custom'];
+  const VALID_CHARACTERS = ['sir_harrington', 'ninja', 'sanan', 'luffy', 'luffy_g5', 'black_nika', 'zoro', 'sanji', 'chopper', 'cody', 'ronaldo', 'link', 'lil_timmy', 'omega_overlord', 'dr_doom', 'custom'];
   const VALID_MUSIC_BY_GAME = {
     menu: ['M1', 'M2', 'M3'],
     platformer: ['V1', 'V2', 'V3'],
     dungeon: ['P1', 'P2', 'P3'],
     fighter: ['F1', 'F2', 'F3'],
     shooter: ['S1', 'S2', 'S3'],
-    dash: ['D1', 'D2', 'D3']
+    dash: ['D1', 'D2', 'D3'],
+    boss3d: ['B1', 'B2', 'B3']
   };
   const VALID_HEADGEAR = ['spiky', 'cap', 'crown', 'helmet', 'bandana', 'hood'];
   const VALID_ACCESSORIES = ['none', 'cape', 'visor', 'scarf', 'backpack'];
@@ -196,10 +197,11 @@
       createdAt: new Date().toISOString(),
       selectedCharacter: 'sir_harrington',
       customHero: createDefaultCustomHero(),
-      selectedMusic: { menu: 'M1', platformer: 'V1', dungeon: 'P1', fighter: 'F1', shooter: 'S1', dash: 'D1' },
+      selectedMusic: { menu: 'M1', platformer: 'V1', dungeon: 'P1', fighter: 'F1', shooter: 'S1', dash: 'D1', boss3d: 'B1' },
       settings: createDefaultSettings(),
       bestByMode: {},
       achievements: [],
+      unlockedSecrets: [],
       logs: [],
       lifetime: {
         totalRuns: 0,
@@ -230,7 +232,7 @@
     }
     base.customHero = normalizeCustomHero(raw.customHero);
     if (raw.selectedMusic && typeof raw.selectedMusic === 'object') {
-      const games = ['menu', 'platformer', 'dungeon', 'fighter', 'shooter', 'dash'];
+      const games = ['menu', 'platformer', 'dungeon', 'fighter', 'shooter', 'dash', 'boss3d'];
       for (let i = 0; i < games.length; i++) {
         const g = games[i];
         if (VALID_MUSIC_BY_GAME[g].includes(raw.selectedMusic[g])) {
@@ -269,6 +271,9 @@
     if (Array.isArray(raw.achievements)) {
       base.achievements = raw.achievements.filter((a) => typeof a === 'string');
     }
+    if (Array.isArray(raw.unlockedSecrets)) {
+      base.unlockedSecrets = raw.unlockedSecrets.filter((c) => VALID_CHARACTERS.includes(c));
+    }
     if (Array.isArray(raw.logs)) {
       base.logs = raw.logs
         .filter((l) => l && typeof l === 'object' && typeof l.gameId === 'string')
@@ -298,6 +303,7 @@
     { id: 'shooter_clear', title: 'Starfighter Ace', desc: 'Destroy the Level 20 Alien Mothership!' },
     { id: 'dash_clear', title: 'Neon Cube Master', desc: 'Beat Geometry Dash on Ultra or Godly mode!' },
     { id: 'dash_godly', title: 'Shadow God Slayer', desc: 'Defeat Black Nika on Geometry Dash Godly mode!' },
+    { id: 'boss3d_clear', title: '3D Titan Slayer', desc: 'Defeat Omega Overlord 3D in the Secret 3D Boss Arena!' },
     { id: 'ultra_survivor', title: 'Ultra Instinct', desc: 'Beat Level 5+ on Ultra mode.' }
   ];
 
@@ -507,6 +513,78 @@
     }
 
     /**
+     * Redeem a secret sandbox code on the active profile to unlock secret heroes and their
+     * matching achievements locally (does NOT record fake runs or post to the online leaderboard).
+     * @param {string} rawCode
+     * @returns {{ok: boolean, message: string, unlocked?: string[], unlockedAchievements?: string[]}}
+     */
+    redeemSecretCode(rawCode) {
+      const code = String(rawCode || '').replace(/\s+/g, '');
+      const allAchIds = ACHIEVEMENTS.map((a) => a.id);
+      const SECRET_CODES = {
+        '995605': {
+          chars: ['black_nika'],
+          achievements: ['dash_clear', 'dash_godly'],
+          label: 'Black Nika + Shadow God Slayer Badges'
+        },
+        '860221': {
+          chars: ['link'],
+          achievements: ['dash_clear'],
+          label: 'Link (Hero of Time) + Neon Cube Master Badge'
+        },
+        '565605': {
+          chars: ['luffy', 'luffy_g5'],
+          achievements: ['volcano_clear', 'pyramid_clear', 'fighter_clear'],
+          label: 'Luffy, Gear 5 & Classic Clear Badges'
+        },
+        '603006': {
+          chars: ['omega_overlord', 'dr_doom'],
+          achievements: ['boss3d_clear'],
+          label: 'Omega Overlord, Doctor Doom & 3D Titan Slayer Badge'
+        },
+        '774912': {
+          chars: ['luffy', 'luffy_g5', 'black_nika', 'link', 'omega_overlord', 'dr_doom'],
+          achievements: allAchIds,
+          label: 'All Secret Heroes & All 12 Achievements'
+        }
+      };
+      const match = SECRET_CODES[code];
+      if (!match) {
+        return { ok: false, message: 'Unknown secret code. Try again!' };
+      }
+      const profile = this.getActiveProfile();
+      if (!Array.isArray(profile.unlockedSecrets)) profile.unlockedSecrets = [];
+      if (!Array.isArray(profile.achievements)) profile.achievements = [];
+
+      let addedChars = 0;
+      for (let i = 0; i < match.chars.length; i++) {
+        if (!profile.unlockedSecrets.includes(match.chars[i])) {
+          profile.unlockedSecrets.push(match.chars[i]);
+          addedChars += 1;
+        }
+      }
+      let addedAch = 0;
+      const achList = Array.isArray(match.achievements) ? match.achievements : [];
+      for (let i = 0; i < achList.length; i++) {
+        if (!profile.achievements.includes(achList[i])) {
+          profile.achievements.push(achList[i]);
+          addedAch += 1;
+        }
+      }
+
+      this.save();
+      TG.Core.bus.emit('profile:changed', profile);
+      return {
+        ok: true,
+        unlocked: match.chars.slice(),
+        unlockedAchievements: achList.slice(),
+        message: (addedChars > 0 || addedAch > 0)
+          ? 'SECRET UNLOCKED! ' + match.label + ' unlocked on this profile!'
+          : match.label + ' already unlocked on this profile!'
+      };
+    }
+
+    /**
      * Update partial settings on active profile.
      * @param {Partial<ProfileSettings>} patch
      */
@@ -538,6 +616,8 @@
         wpm: Math.max(0, Math.round(Number(summary.wpm) || 0)),
         accuracy: TG.Util.clamp(Math.round(Number(summary.accuracy) || 0), 0, 100),
         wordsCompleted: Math.max(0, Number(summary.wordsCompleted) || 0),
+        correctKeys: Math.max(0, Number(summary.correctKeys) || 0),
+        totalKeys: Math.max(0, Number(summary.totalKeys) || 0),
         durationSec: Math.max(0, Number(summary.durationSec) || 0)
       };
 
@@ -550,12 +630,47 @@
         TG.Game && TG.Game.Characters ? TG.Game.Characters.getClearedGamesCount(profile) : 0;
       const prevBlackNika =
         TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('black_nika', profile) : false;
+      const prevLink =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('link', profile) : false;
+      const prevOmega =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('omega_overlord', profile) : false;
+      const prevDoom =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('dr_doom', profile) : false;
 
       const modeKey = entry.gameId + ':' + entry.difficulty;
-      const prev = profile.bestByMode[modeKey] || { bestLevel: 0, clears: 0, bestWpm: 0 };
+      const prev = profile.bestByMode[modeKey] || { bestLevel: 0, clears: 0, bestWpm: 0, bestRun: null };
       prev.bestLevel = Math.max(prev.bestLevel, entry.levelReached);
       prev.bestWpm = Math.max(prev.bestWpm, entry.wpm);
       if (entry.victory) prev.clears += 1;
+
+      // Track the exact single best run (preserving real accuracy, real WPM & real hero — never mixing runs!)
+      const candidateRun = {
+        timestamp: entry.timestamp,
+        game: entry.gameId,
+        difficulty: entry.difficulty,
+        characterId: entry.characterId,
+        level: entry.victory ? entry.maxLevel : entry.levelReached,
+        maxLevel: entry.maxLevel,
+        wpm: entry.wpm,
+        accuracy: entry.accuracy,
+        victory: entry.victory,
+        correctKeys: entry.correctKeys
+      };
+      const isBetterRun = (nextRun, oldRun) => {
+        if (!oldRun) return true;
+        if (TG.Core.LeaderboardUtil && typeof TG.Core.LeaderboardUtil.compareEntriesDesc === 'function') {
+          return TG.Core.LeaderboardUtil.compareEntriesDesc(nextRun, oldRun) < 0;
+        }
+        if (Boolean(nextRun.victory) !== Boolean(oldRun.victory)) return Boolean(nextRun.victory);
+        if ((nextRun.level || 0) !== (oldRun.level || 0)) return (nextRun.level || 0) > (oldRun.level || 0);
+        const nextNet = (nextRun.wpm || 0) * ((nextRun.accuracy || 0) / 100);
+        const oldNet = (oldRun.wpm || 0) * ((oldRun.accuracy || 0) / 100);
+        if (nextNet !== oldNet) return nextNet > oldNet;
+        return (nextRun.wpm || 0) > (oldRun.wpm || 0);
+      };
+      if ((entry.victory || entry.correctKeys >= 3 || entry.wpm > 0) && isBetterRun(candidateRun, prev.bestRun)) {
+        prev.bestRun = candidateRun;
+      }
       profile.bestByMode[modeKey] = prev;
 
       const newClearedGames =
@@ -571,6 +686,21 @@
         TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('black_nika', profile) : prevBlackNika;
       if (!prevBlackNika && nowBlackNika) {
         newlyUnlockedHeroes.push('Black Nika');
+      }
+      const nowLink =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('link', profile) : prevLink;
+      if (!prevLink && nowLink) {
+        newlyUnlockedHeroes.push('Link');
+      }
+      const nowOmega =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('omega_overlord', profile) : prevOmega;
+      if (!prevOmega && nowOmega) {
+        newlyUnlockedHeroes.push('Omega Overlord');
+      }
+      const nowDoom =
+        TG.Game && TG.Game.Characters ? TG.Game.Characters.isUnlocked('dr_doom', profile) : prevDoom;
+      if (!prevDoom && nowDoom) {
+        newlyUnlockedHeroes.push('Doctor Doom');
       }
 
       profile.lifetime.totalRuns += 1;
@@ -598,6 +728,7 @@
       if (entry.victory && entry.gameId === 'shooter') unlock('shooter_clear');
       if (entry.victory && entry.gameId === 'dash') unlock('dash_clear');
       if (entry.victory && entry.gameId === 'dash' && entry.difficulty === 'godly') unlock('dash_godly');
+      if (entry.victory && entry.gameId === 'boss3d') unlock('boss3d_clear');
       if ((entry.gameId === 'fighter' || entry.gameId === 'shooter' || entry.gameId === 'dash') && entry.difficulty === 'ultra' && entry.levelReached >= 5) {
         unlock('ultra_survivor');
       }

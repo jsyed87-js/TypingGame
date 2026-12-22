@@ -6,14 +6,14 @@
  */
 (function (global) {
   /**
-   * @typedef {'platformer' | 'dungeon' | 'fighter' | 'shooter' | 'dash'} GameId
+   * @typedef {'platformer' | 'dungeon' | 'fighter' | 'shooter' | 'dash' | 'boss3d'} GameId
    * @typedef {'easy' | 'hard' | 'ultra' | 'godly'} DifficultyId
-   * @typedef {'sir_harrington' | 'ninja' | 'sanan' | 'luffy' | 'luffy_g5' | 'black_nika' | 'zoro' | 'sanji' | 'chopper' | 'custom'} CharacterId
+   * @typedef {'sir_harrington' | 'ninja' | 'sanan' | 'luffy' | 'luffy_g5' | 'black_nika' | 'zoro' | 'sanji' | 'chopper' | 'cody' | 'ronaldo' | 'link' | 'lil_timmy' | 'custom'} CharacterId
    */
 
   const TypingGame = global.TypingGame || {};
 
-  TypingGame.VERSION = 'v1.1';
+  TypingGame.VERSION = 'v1.2';
   TypingGame.APP_TITLE = "Sanan's Typing Game";
   TypingGame.SCHEMA_VERSION = 1;
   TypingGame.DEBUG = false;
@@ -40,6 +40,7 @@
     'js/game/fighter.js',
     'js/game/shooter.js',
     'js/game/dash.js',
+    'js/game/boss3d.js',
     'js/ui/keyboard-hint.js',
     'js/ui/carousel.js',
     'js/ui/seasons.js',

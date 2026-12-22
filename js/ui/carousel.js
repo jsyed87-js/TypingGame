@@ -141,15 +141,20 @@
       if (!unlocked) {
         const cleared = TG.Game.Characters.getClearedGamesCount(prof);
         const isGodlySecret = char.unlockRule === 'clear_dash_godly';
+        const isDashUnlock = char.unlockRule === 'clear_dash_any';
         const need = char.unlockRule === 'clear_all_3_games' ? 3 : 1;
         this._nameEl.textContent = '???';
         this._roleEl.textContent = isGodlySecret
           ? 'GODLY SECRET BOSS HERO'
-          : (char.unlockRule === 'clear_all_3_games' ? 'LOCKED SECRET HERO' : 'LOCKED HERO');
+          : (isDashUnlock ? 'GEOMETRY DASH UNLOCK HERO' : (char.unlockRule === 'clear_all_3_games' ? 'LOCKED SECRET HERO' : 'LOCKED HERO'));
         this._outfitEl.textContent = TG.Game.Characters.getUnlockHint(char.id, prof);
-        this._badgeEl.textContent = isGodlySecret ? 'BEAT GODLY TO UNLOCK' : 'LOCKED (' + Math.min(need, cleared) + '/' + need + ')';
+        this._badgeEl.textContent = isGodlySecret
+          ? 'BEAT GODLY TO UNLOCK'
+          : (isDashUnlock ? 'BEAT GEOMETRY DASH' : 'LOCKED (' + Math.min(need, cleared) + '/' + need + ')');
         this._badgeEl.className = 'carousel-badge is-locked';
-        this._selectBtn.textContent = isGodlySecret ? 'Locked — Beat Geometry Dash Godly!' : 'Locked — Complete More Games!';
+        this._selectBtn.textContent = isGodlySecret
+          ? 'Locked — Beat Geometry Dash Godly!'
+          : (isDashUnlock ? 'Locked — Beat Geometry Dash!' : 'Locked — Complete More Games!');
         this._selectBtn.disabled = true;
         return;
       }

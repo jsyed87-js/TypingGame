@@ -14,7 +14,8 @@
     dungeon: 'Pyramid Dungeon Crawl',
     fighter: 'Street Alien Fighter',
     shooter: 'Space Starfighter',
-    dash: 'Geometry Dash'
+    dash: 'Geometry Dash',
+    boss3d: '3D Boss Arena'
   };
 
   const GAME_SHORT_TITLES = {
@@ -22,7 +23,8 @@
     dungeon: 'Pyramid',
     fighter: 'Fighter',
     shooter: 'Starfighter',
-    dash: 'Geometry Dash'
+    dash: 'Geometry Dash',
+    boss3d: '3D Boss'
   };
 
   const SUGGESTION_FORM = {
@@ -173,16 +175,22 @@
         bestFighter: id('bestFighter'),
         bestShooter: id('bestShooter'),
         bestDash: id('bestDash'),
+        bestBoss3d: id('bestBoss3d'),
+        boss3dCard: id('boss3dCard'),
         previewPlatformer: id('previewPlatformer'),
         previewDungeon: id('previewDungeon'),
         previewFighter: id('previewFighter'),
         previewShooter: id('previewShooter'),
         previewDash: id('previewDash'),
+        previewBoss3d: id('previewBoss3d'),
         godlyLockOverlay: id('godlyLockOverlay'),
         godlyLockMsg: id('godlyLockMsg'),
         godlyEquipLuffyBtn: id('godlyEquipLuffyBtn'),
         godlyOpenCharsBtn: id('godlyOpenCharsBtn'),
         godlyCloseBtn: id('godlyCloseBtn'),
+        boss3dLockOverlay: id('boss3dLockOverlay'),
+        boss3dLockMsg: id('boss3dLockMsg'),
+        boss3dLockCloseBtn: id('boss3dLockCloseBtn'),
 
         // Gameplay HUD
         playGameLabel: id('playGameLabel'),
@@ -266,6 +274,9 @@
         backupStatus: id('backupStatus'),
         reducedMotionChk: id('reducedMotionChk'),
         kbHintChk: id('kbHintChk'),
+        secretCodeInput: id('secretCodeInput'),
+        redeemCodeBtn: id('redeemCodeBtn'),
+        secretCodeStatus: id('secretCodeStatus'),
         profileCloseBtn: id('profileCloseBtn'),
 
         statsOverlay: id('statsOverlay'),
@@ -392,6 +403,12 @@
           e.godlyLockOverlay.classList.add('hidden');
         });
       }
+      if (e.boss3dLockCloseBtn) {
+        e.boss3dLockCloseBtn.addEventListener('click', () => {
+          TG.Core.audio.playClick();
+          e.boss3dLockOverlay.classList.add('hidden');
+        });
+      }
 
       // Rotating Character Select Carousel
       e.openCarouselBtn.addEventListener('click', () => {
@@ -481,6 +498,22 @@
           return;
         }
 
+        if (e.boss3dLockOverlay && !e.boss3dLockOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Escape') {
+            ev.preventDefault();
+            e.boss3dLockOverlay.classList.add('hidden');
+          }
+          return;
+        }
+
+        if (e.godlyLockOverlay && !e.godlyLockOverlay.classList.contains('hidden')) {
+          if (ev.key === 'Escape') {
+            ev.preventDefault();
+            e.godlyLockOverlay.classList.add('hidden');
+          }
+          return;
+        }
+
         if (!e.musicOverlay.classList.contains('hidden')) {
           if (ev.key === 'Escape') {
             ev.preventDefault();
@@ -553,6 +586,29 @@
         TG.Core.storage.updateSettings({ showKeyboardHint: e.kbHintChk.checked });
         this._applyProfileToUI();
       });
+      if (e.redeemCodeBtn && e.secretCodeInput) {
+        const submitSecretCode = () => {
+          const res = TG.Core.storage.redeemSecretCode(e.secretCodeInput.value);
+          if (e.secretCodeStatus) {
+            e.secretCodeStatus.style.color = res.ok ? '#4ade80' : '#f87171';
+            e.secretCodeStatus.textContent = res.message;
+          }
+          if (res.ok) {
+            TG.Core.audio.playVictory();
+            e.secretCodeInput.value = '';
+            this._applyProfileToUI();
+          } else {
+            TG.Core.audio.playStumble();
+          }
+        };
+        e.redeemCodeBtn.addEventListener('click', submitSecretCode);
+        e.secretCodeInput.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            submitSecretCode();
+          }
+        });
+      }
 
       // Backup Export/Import
       e.exportBackupBtn.addEventListener('click', () => {
@@ -1059,14 +1115,24 @@
       e.statTotalWords.textContent = String(prof.lifetime.totalWords);
       e.statAchievements.textContent = prof.achievements.length + '/' + TG.Core.StorageManager.ACHIEVEMENTS.length;
 
-      e.bestPlatformer.textContent = this._formatGameBest(prof, 'platformer', ['easy', 'hard'], 20);
-      e.bestDungeon.textContent = this._formatGameBest(prof, 'dungeon', ['easy', 'hard'], 20);
+      e.bestPlatformer.textContent = this._formatGameBest(prof, 'platformer', ['easy', 'hard', 'ultra'], 20);
+      e.bestDungeon.textContent = this._formatGameBest(prof, 'dungeon', ['easy', 'hard', 'ultra'], 20);
       e.bestFighter.textContent = this._formatGameBest(prof, 'fighter', ['easy', 'hard', 'ultra'], 20);
       if (e.bestShooter) {
         e.bestShooter.textContent = this._formatGameBest(prof, 'shooter', ['easy', 'hard', 'ultra'], 20);
       }
       if (e.bestDash) {
         e.bestDash.textContent = this._formatGameBest(prof, 'dash', ['easy', 'ultra', 'godly'], 1);
+      }
+      if (e.bestBoss3d) {
+        const cleared5 = TG.Game.Characters.getClearedGamesCount(prof);
+        const bossUnlocked = cleared5 >= 5;
+        e.bestBoss3d.textContent = bossUnlocked
+          ? this._formatGameBest(prof, 'boss3d', ['easy', 'hard', 'ultra'], 1)
+          : ('LOCKED • Beat all 5 games (' + cleared5 + '/5)');
+        if (e.boss3dCard) {
+          e.boss3dCard.classList.toggle('is-locked-game', !bossUnlocked);
+        }
       }
 
       this._renderGamePreviews(prof.selectedCharacter);
@@ -1199,6 +1265,15 @@
       this._drawFighterPreview(this._els.previewFighter, charId);
       this._drawShooterPreview(this._els.previewShooter, charId);
       this._drawDashPreview(this._els.previewDash, charId);
+      this._drawBoss3dPreview(this._els.previewBoss3d, charId);
+    }
+
+    _drawBoss3dPreview(canvas, charId) {
+      const prep = this._prepPreviewCanvas(canvas);
+      if (!prep || !TG.Game.Boss3DArena) return;
+      const prof = TG.Core.storage.getActiveProfile();
+      const locked = TG.Game.Characters.getClearedGamesCount(prof) < 5;
+      TG.Game.Boss3DArena.drawBoss3DPreview(prep.ctx, prep.W, prep.H, charId, 0.85, locked);
     }
 
     _prepPreviewCanvas(canvas) {
@@ -1839,6 +1914,33 @@
 
       const prof = TG.Core.storage.getActiveProfile();
 
+      // SECRET GAME 6 UNLOCK RULE: Must beat each of the first 5 games at least once!
+      if (gameId === 'boss3d') {
+        const cleared5 = TG.Game.Characters.getClearedGamesCount(prof);
+        if (cleared5 < 5) {
+          const needed = [
+            { id: 'platformer', title: 'Volcano Platformer' },
+            { id: 'dungeon', title: 'Pyramid Dungeon Crawl' },
+            { id: 'fighter', title: 'Street Alien Fighter' },
+            { id: 'shooter', title: 'Space Starfighter' },
+            { id: 'dash', title: 'Geometry Dash' }
+          ].filter((g) => {
+            const keys = Object.keys(prof.bestByMode || {});
+            return !keys.some((k) => k.startsWith(g.id + ':') && prof.bestByMode[k] && prof.bestByMode[k].clears > 0);
+          });
+          if (this._els.boss3dLockMsg) {
+            this._els.boss3dLockMsg.textContent =
+              'Beat each of the first 5 games once to unlock the Secret 3D Boss Fight! (' + cleared5 + '/5 cleared — Still needed: ' +
+              needed.map((n) => n.title).join(', ') + ')';
+          }
+          if (this._els.boss3dLockOverlay) {
+            this._els.boss3dLockOverlay.classList.remove('hidden');
+          }
+          TG.Core.audio.playStumble();
+          return;
+        }
+      }
+
       // GODLY MODE RULE: Only regular Monkey D. Luffy can enter Geometry Dash Godly mode!
       if (gameId === 'dash' && difficulty === 'godly' && prof.selectedCharacter !== 'luffy') {
         const e = this._els;
@@ -1879,6 +1981,8 @@
         this._activeGame = new TG.Game.SpaceStarfighter(commonOpts);
       } else if (gameId === 'dash') {
         this._activeGame = new TG.Game.GeometryDashGame(commonOpts);
+      } else if (gameId === 'boss3d') {
+        this._activeGame = new TG.Game.Boss3DArena(commonOpts);
       } else {
         this._activeGame = new TG.Game.StreetAlienFighter(commonOpts);
       }
@@ -2082,6 +2186,7 @@
             ? 'LEGENDARY! You survived Black Nika and conquered GODLY Geometry Dash!'
             : (summary.difficulty === 'easy' ? 'You conquered EASY Geometry Dash!' : 'You conquered ULTRA Geometry Dash!');
         }
+        if (summary.gameId === 'boss3d') winLine = 'LEGENDARY! You defeated OMEGA OVERLORD 3D in the Secret 3D Boss Arena!';
         if (summary.gameId === 'fighter') winLine = 'You knocked out the Level ' + summary.maxLevel + ' Giant Alien Boss!';
 
         e.victorySub.textContent = winLine + heroText + achText;
@@ -2134,6 +2239,9 @@
           } else if (res && res.offline) {
             statusEl.classList.add('is-offline');
             statusEl.textContent = 'Saved locally (Offline — Leaderboard syncs when online).';
+          } else if (summary.gameId === 'boss3d' && res && /invalid/i.test(String(res.reason || ''))) {
+            statusEl.classList.add('is-offline');
+            statusEl.textContent = 'Saved to your Leaderboard locally! (Ask Dad to add "boss3d" to the Google Apps Script for global Game 6 sync.)';
           } else {
             statusEl.classList.add('is-offline');
             statusEl.textContent = 'Saved locally (Leaderboard note: ' + ((res && res.reason) || 'not uploaded') + ').';
@@ -2175,7 +2283,7 @@
       }
 
       e.leaderboardOverlay.classList.remove('hidden');
-      this._loadLeaderboardScores(false);
+      this._loadLeaderboardScores(true);
     }
 
     _syncLocalScoresToLeaderboard() {
@@ -2263,11 +2371,22 @@
       if (!e.lbBody || !TG.Core.leaderboard) return;
 
       const active = TG.Core.storage.getActiveProfile();
-      const top = TG.Core.leaderboard.filterAndRank(this._lbScores, {
+      const tag = TG.Core.LeaderboardUtil.getPlayerTag(active.playerId);
+      const stats = TG.Core.leaderboard.rankWithStats(this._lbScores, {
         game: this._lbGameFilter,
         difficulty: this._lbDiffFilter,
-        limit: 10
+        limit: 20,
+        playerId: active.playerId
       });
+      const top = stats.rows;
+
+      if (e.lbPlayerTagInfo) {
+        const rankSummary = stats.myBestRank
+          ? (' • Your Rank: #' + stats.myBestRank + ' of ' + stats.totalCount)
+          : (stats.totalCount > 0 ? (' • ' + stats.totalCount + ' ranked entries') : '');
+        e.lbPlayerTagInfo.textContent =
+          'Your ID: ' + active.name + ' ' + tag + rankSummary + ' • Ranked by Clear → Progress % → Mode → Net Speed';
+      }
 
       e.lbBody.textContent = '';
       if (top.length === 0) {
@@ -2283,14 +2402,15 @@
       for (let i = 0; i < top.length; i++) {
         const s = top[i];
         const isMe = s.playerId === active.playerId;
+        const rankNum = s.rank || (i + 1);
         const tr = document.createElement('tr');
         if (isMe) tr.className = 'lb-row-me';
 
-        // Rank badge
+        // Accurate competition rank badge (exact ties share the same rank!)
         const tdRank = document.createElement('td');
         const rankBadge = document.createElement('span');
-        rankBadge.className = 'lb-rank-badge' + (i < 3 ? ' lb-rank-' + (i + 1) : '');
-        rankBadge.textContent = String(i + 1);
+        rankBadge.className = 'lb-rank-badge' + (rankNum <= 3 ? ' lb-rank-' + rankNum : '');
+        rankBadge.textContent = String(rankNum);
         tdRank.appendChild(rankBadge);
         tr.appendChild(tdRank);
 
@@ -2326,16 +2446,20 @@
         tdHero.textContent = s.hero;
         tr.appendChild(tdHero);
 
-        // Result
+        // Exact Result (shows exact Lvl X/Y & completion %)
         const tdRes = document.createElement('td');
-        const maxLvl = s.game === 'dash' ? 1 : (s.game === 'shooter' ? 20 : (s.difficulty === 'hard' ? 5 : 20));
+        const maxLvl = s.maxLevel || TG.Core.LeaderboardUtil.getMaxLevelForMode(s.game, s.difficulty);
         tdRes.className = s.victory ? 'lb-win-tag' : 'lb-ko-tag';
-        tdRes.textContent = s.victory ? 'CLEARED' : ('Lvl ' + s.level + '/' + maxLvl);
+        tdRes.textContent = s.victory
+          ? ('CLEARED (' + maxLvl + '/' + maxLvl + ')')
+          : ('Lvl ' + s.level + '/' + maxLvl + ' (' + (s.progressPct || Math.round((s.level / maxLvl) * 100)) + '%)');
         tr.appendChild(tdRes);
 
-        // WPM
+        // WPM (with Net WPM tooltip for full transparency)
         const tdWpm = document.createElement('td');
+        const net = typeof s.netWpm === 'number' ? s.netWpm : Math.round(s.wpm * (s.accuracy / 100));
         tdWpm.textContent = s.wpm + ' WPM';
+        tdWpm.title = 'Net speed: ' + net + ' WPM (' + s.wpm + ' WPM × ' + s.accuracy + '% acc)';
         tr.appendChild(tdWpm);
 
         // Accuracy
@@ -2355,6 +2479,8 @@
       e.reducedMotionChk.checked = active.settings.reducedMotion;
       e.kbHintChk.checked = active.settings.showKeyboardHint;
       e.backupStatus.textContent = '';
+      if (e.secretCodeStatus) e.secretCodeStatus.textContent = '';
+      if (e.secretCodeInput) e.secretCodeInput.value = '';
 
       e.profileList.textContent = '';
       for (let i = 0; i < profiles.length; i++) {
@@ -2951,6 +3077,55 @@
           ctx.lineWidth = 2;
           ctx.stroke();
         }
+      } else if (scene === 'boss3d') {
+        // --- SCENIC 3D OMEGA BOSS COLOSSEUM BACKDROP ---
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#070214');
+        sky.addColorStop(0.55, '#2b082d');
+        sky.addColorStop(1, '#12051d');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // Glowing crimson core aurora
+        const aura = ctx.createRadialGradient(W / 2, 130, 18, W / 2, 130, 240);
+        aura.addColorStop(0, 'rgba(244, 63, 94, 0.42)');
+        aura.addColorStop(0.5, 'rgba(139, 92, 246, 0.22)');
+        aura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, W, H);
+
+        // Perspective 3D Neon Grid
+        const horizon = 210;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+        ctx.lineWidth = 2;
+        for (let i = -8; i <= 8; i++) {
+          ctx.beginPath();
+          ctx.moveTo(W / 2 + i * 24, horizon);
+          ctx.lineTo(W / 2 + i * 115, H);
+          ctx.stroke();
+        }
+        for (let r = 0; r < 7; r++) {
+          const t = r / 6;
+          const gy = horizon + t * t * (H - horizon);
+          ctx.strokeStyle = r % 2 === 0 ? 'rgba(244, 63, 94, 0.36)' : 'rgba(56, 189, 248, 0.26)';
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(W, gy);
+          ctx.stroke();
+        }
+
+        // Giant 3D Crystal Boss Silhouette
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.52)';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(W / 2, 48);
+        ctx.lineTo(W / 2 + 64, 134);
+        ctx.lineTo(W / 2, 198);
+        ctx.lineTo(W / 2 - 64, 134);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       } else {
         // --- SCENIC NIGHT CITY WITH HOVERING ALIEN SPACESHIP (UFO) & TRACTOR BEAM! ---
         const sky = ctx.createLinearGradient(0, 0, 0, H);

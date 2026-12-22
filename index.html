@@ -4,18 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sanan's Typing Game</title>
-  <link rel="icon" type="image/png" href="assets/icon.png?v=1.1.22">
-  <link rel="stylesheet" href="css/tokens.css?v=1.1.22">
-  <link rel="stylesheet" href="css/styles.css?v=1.1.22">
+  <link rel="icon" type="image/png" href="assets/icon.png?v=1.2.25">
+  <link rel="stylesheet" href="css/tokens.css?v=1.2.25">
+  <link rel="stylesheet" href="css/styles.css?v=1.2.25">
 </head>
 <body>
   <!-- ==================== ARCADE TITLE SPLASH SCREEN ==================== -->
   <div id="titleSplash" class="title-splash" role="dialog" aria-modal="true" aria-label="Press Any Key to Start">
     <div class="title-splash-card">
       <img src="assets/icon.png" alt="Sanan's Typing Game Icon" class="title-splash-icon" width="112" height="112">
-      <div class="title-splash-version" id="splashVersionBadge">v1.1</div>
+      <div class="title-splash-version" id="splashVersionBadge">v1.2</div>
       <h1 class="title-splash-logo">Sanan's Typing Game</h1>
-      <p class="title-splash-sub">Volcano Platformer &bull; Pyramid Dungeon Crawl &bull; Street Alien Fighter &bull; Space Starfighter &bull; Geometry Dash</p>
+      <p class="title-splash-sub">Volcano Platformer &bull; Pyramid Dungeon Crawl &bull; Street Alien Fighter &bull; Space Starfighter &bull; Geometry Dash &bull; 3D Boss Arena</p>
       <div class="title-splash-prompt">PRESS ANY KEY OR CLICK TO START!</div>
       <div id="splashProfileHint" class="title-splash-profile">Ready Player: User</div>
     </div>
@@ -33,7 +33,7 @@
           </button>
           <div class="brand-block">
             <h1 class="app-title">Sanan's Typing Game</h1>
-            <p class="app-subtitle">5 Action Typing Adventures • 100% Offline Arcade</p>
+            <p class="app-subtitle">6 Action Typing Adventures • 100% Offline Arcade</p>
           </div>
         </div>
         <div class="header-right">
@@ -43,7 +43,7 @@
           <button id="leaderboardBtn" class="btn btn-gold" type="button">Leaderboard</button>
           <button id="statsBtn" class="btn" type="button">Stats &amp; Logs</button>
           <button id="soundBtn" class="btn" type="button">Sound: ON</button>
-          <span id="versionBadge" class="version-badge" aria-label="Game Version">v1.1</span>
+          <span id="versionBadge" class="version-badge" aria-label="Game Version">v1.2</span>
         </div>
       </header>
 
@@ -76,88 +76,113 @@
       </section>
 
       <section class="games-grid" aria-label="Game Select">
-        <!-- GAME 5: GEOMETRY DASH -->
-        <article class="game-card theme-dash" data-hub-bg="dash">
-          <div>
-            <span class="game-tag">Game 5 • 1 Epic Level</span>
-            <h2>Geometry Dash</h2>
-            <canvas id="previewDash" class="game-preview-canvas" width="340" height="176" aria-label="Geometry Dash gameplay preview"></canvas>
-          </div>
-          <div>
-            <div id="bestDash" class="game-best-row">Best: Not played yet</div>
-            <div class="diff-buttons">
-              <button class="diff-btn diff-easy" type="button" data-game="dash" data-diff="easy">Easy</button>
-              <button class="diff-btn diff-ultra" type="button" data-game="dash" data-diff="ultra">Ultra</button>
-              <button class="diff-btn diff-godly" type="button" data-game="dash" data-diff="godly">Godly</button>
+        <!-- TOP ROW: NEW GAMES (GAME 6, GAME 5, GAME 4) -->
+        <div class="games-row games-row-new">
+          <!-- GAME 6: 3D BOSS ARENA (SECRET UNLOCKABLE: BEAT ALL 5 GAMES ONCE!) -->
+          <article id="boss3dCard" class="game-card theme-boss3d" data-hub-bg="boss3d">
+            <div>
+              <span class="game-tag">Game 6 • Secret 3D Boss</span>
+              <h2>3D Boss Arena</h2>
+              <canvas id="previewBoss3d" class="game-preview-canvas" width="340" height="176" aria-label="3D Boss Arena gameplay preview"></canvas>
             </div>
-          </div>
-        </article>
+            <div>
+              <div id="bestBoss3d" class="game-best-row">LOCKED • Beat all 5 games (0/5)</div>
+              <div class="diff-buttons">
+                <button class="diff-btn diff-easy" type="button" data-game="boss3d" data-diff="easy">Easy</button>
+                <button class="diff-btn diff-hard" type="button" data-game="boss3d" data-diff="hard">Hard</button>
+                <button class="diff-btn diff-ultra" type="button" data-game="boss3d" data-diff="ultra">Ultra</button>
+              </div>
+            </div>
+          </article>
 
-        <!-- GAME 4: SPACE STARFIGHTER -->
-        <article class="game-card theme-shooter" data-hub-bg="shooter">
-          <div>
-            <span class="game-tag">Game 4 • 20 Levels</span>
-            <h2>Space Starfighter</h2>
-            <canvas id="previewShooter" class="game-preview-canvas" width="340" height="176" aria-label="Space Starfighter gameplay preview"></canvas>
-          </div>
-          <div>
-            <div id="bestShooter" class="game-best-row">Best: Not played yet</div>
-            <div class="diff-buttons">
-              <button class="diff-btn diff-easy" type="button" data-game="shooter" data-diff="easy">Easy</button>
-              <button class="diff-btn diff-hard" type="button" data-game="shooter" data-diff="hard">Hard</button>
-              <button class="diff-btn diff-ultra" type="button" data-game="shooter" data-diff="ultra">Ultra</button>
+          <!-- GAME 5: GEOMETRY DASH -->
+          <article class="game-card theme-dash" data-hub-bg="dash">
+            <div>
+              <span class="game-tag">Game 5 • 1 Epic Level</span>
+              <h2>Geometry Dash</h2>
+              <canvas id="previewDash" class="game-preview-canvas" width="340" height="176" aria-label="Geometry Dash gameplay preview"></canvas>
             </div>
-          </div>
-        </article>
+            <div>
+              <div id="bestDash" class="game-best-row">Best: Not played yet</div>
+              <div class="diff-buttons">
+                <button class="diff-btn diff-easy" type="button" data-game="dash" data-diff="easy">Easy</button>
+                <button class="diff-btn diff-ultra" type="button" data-game="dash" data-diff="ultra">Ultra</button>
+                <button class="diff-btn diff-godly" type="button" data-game="dash" data-diff="godly">Godly</button>
+              </div>
+            </div>
+          </article>
 
-        <!-- GAME 3: STREET ALIEN FIGHTER -->
-        <article class="game-card theme-fighter" data-hub-bg="fighter">
-          <div>
-            <span class="game-tag">Game 3 • 20 Lvls • 5 Hard</span>
-            <h2>Street Alien Fighter</h2>
-            <canvas id="previewFighter" class="game-preview-canvas" width="340" height="176" aria-label="Street Alien Fighter gameplay preview"></canvas>
-          </div>
-          <div>
-            <div id="bestFighter" class="game-best-row">Best: Not played yet</div>
-            <div class="diff-buttons">
-              <button class="diff-btn diff-easy" type="button" data-game="fighter" data-diff="easy">Easy</button>
-              <button class="diff-btn diff-hard" type="button" data-game="fighter" data-diff="hard">Hard</button>
-              <button class="diff-btn diff-ultra" type="button" data-game="fighter" data-diff="ultra">Ultra</button>
+          <!-- GAME 4: SPACE STARFIGHTER -->
+          <article class="game-card theme-shooter" data-hub-bg="shooter">
+            <div>
+              <span class="game-tag">Game 4 • 20 Levels</span>
+              <h2>Space Starfighter</h2>
+              <canvas id="previewShooter" class="game-preview-canvas" width="340" height="176" aria-label="Space Starfighter gameplay preview"></canvas>
             </div>
-          </div>
-        </article>
+            <div>
+              <div id="bestShooter" class="game-best-row">Best: Not played yet</div>
+              <div class="diff-buttons">
+                <button class="diff-btn diff-easy" type="button" data-game="shooter" data-diff="easy">Easy</button>
+                <button class="diff-btn diff-hard" type="button" data-game="shooter" data-diff="hard">Hard</button>
+                <button class="diff-btn diff-ultra" type="button" data-game="shooter" data-diff="ultra">Ultra</button>
+              </div>
+            </div>
+          </article>
+        </div>
 
-        <!-- GAME 2: PYRAMID DUNGEON CRAWL -->
-        <article class="game-card theme-pyramid" data-hub-bg="dungeon">
-          <div>
-            <span class="game-tag">Game 2 • 20 Lvls • 5 Hard</span>
-            <h2>Pyramid Dungeon Crawl</h2>
-            <canvas id="previewDungeon" class="game-preview-canvas" width="340" height="176" aria-label="Pyramid Dungeon Crawl gameplay preview"></canvas>
-          </div>
-          <div>
-            <div id="bestDungeon" class="game-best-row">Best: Not played yet</div>
-            <div class="diff-buttons">
-              <button class="diff-btn diff-easy" type="button" data-game="dungeon" data-diff="easy">Easy</button>
-              <button class="diff-btn diff-hard" type="button" data-game="dungeon" data-diff="hard">Hard</button>
+        <!-- BOTTOM ROW: FIRST THREE CLASSIC GAMES (GAME 3, GAME 2, GAME 1) -->
+        <div class="games-row games-row-classic">
+          <!-- GAME 3: STREET ALIEN FIGHTER -->
+          <article class="game-card theme-fighter" data-hub-bg="fighter">
+            <div>
+              <span class="game-tag">Game 3 • 20 Lvls • 5 Hard</span>
+              <h2>Street Alien Fighter</h2>
+              <canvas id="previewFighter" class="game-preview-canvas" width="340" height="176" aria-label="Street Alien Fighter gameplay preview"></canvas>
             </div>
-          </div>
-        </article>
+            <div>
+              <div id="bestFighter" class="game-best-row">Best: Not played yet</div>
+              <div class="diff-buttons">
+                <button class="diff-btn diff-easy" type="button" data-game="fighter" data-diff="easy">Easy</button>
+                <button class="diff-btn diff-hard" type="button" data-game="fighter" data-diff="hard">Hard</button>
+                <button class="diff-btn diff-ultra" type="button" data-game="fighter" data-diff="ultra">Ultra</button>
+              </div>
+            </div>
+          </article>
 
-        <!-- GAME 1: VOLCANO PLATFORMER -->
-        <article class="game-card theme-volcano" data-hub-bg="platformer">
-          <div>
-            <span class="game-tag">Game 1 • 20 Lvls • 5 Hard</span>
-            <h2>Volcano Platformer</h2>
-            <canvas id="previewPlatformer" class="game-preview-canvas" width="340" height="176" aria-label="Volcano Platformer gameplay preview"></canvas>
-          </div>
-          <div>
-            <div id="bestPlatformer" class="game-best-row">Best: Not played yet</div>
-            <div class="diff-buttons">
-              <button class="diff-btn diff-easy" type="button" data-game="platformer" data-diff="easy">Easy</button>
-              <button class="diff-btn diff-hard" type="button" data-game="platformer" data-diff="hard">Hard</button>
+          <!-- GAME 2: PYRAMID DUNGEON CRAWL -->
+          <article class="game-card theme-pyramid" data-hub-bg="dungeon">
+            <div>
+              <span class="game-tag">Game 2 • 20 Easy • 5 H/U</span>
+              <h2>Pyramid Dungeon Crawl</h2>
+              <canvas id="previewDungeon" class="game-preview-canvas" width="340" height="176" aria-label="Pyramid Dungeon Crawl gameplay preview"></canvas>
             </div>
-          </div>
-        </article>
+            <div>
+              <div id="bestDungeon" class="game-best-row">Best: Not played yet</div>
+              <div class="diff-buttons">
+                <button class="diff-btn diff-easy" type="button" data-game="dungeon" data-diff="easy">Easy</button>
+                <button class="diff-btn diff-hard" type="button" data-game="dungeon" data-diff="hard">Hard</button>
+                <button class="diff-btn diff-ultra" type="button" data-game="dungeon" data-diff="ultra">Ultra</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- GAME 1: VOLCANO PLATFORMER -->
+          <article class="game-card theme-volcano" data-hub-bg="platformer">
+            <div>
+              <span class="game-tag">Game 1 • 20 Easy • 5 H/U</span>
+              <h2>Volcano Platformer</h2>
+              <canvas id="previewPlatformer" class="game-preview-canvas" width="340" height="176" aria-label="Volcano Platformer gameplay preview"></canvas>
+            </div>
+            <div>
+              <div id="bestPlatformer" class="game-best-row">Best: Not played yet</div>
+              <div class="diff-buttons">
+                <button class="diff-btn diff-easy" type="button" data-game="platformer" data-diff="easy">Easy</button>
+                <button class="diff-btn diff-hard" type="button" data-game="platformer" data-diff="hard">Hard</button>
+                <button class="diff-btn diff-ultra" type="button" data-game="platformer" data-diff="ultra">Ultra</button>
+              </div>
+            </div>
+          </article>
+        </div>
       </section>
 
       <!-- BOTTOM ARCADE IDEA & SUGGESTION STATION (DIRECT GOOGLE FORM) -->
@@ -392,6 +417,14 @@
         <label for="reducedMotionChk">Reduced Motion (disable screen shake)</label>
         <input id="reducedMotionChk" type="checkbox">
       </div>
+      <div class="settings-row" style="gap:8px; flex-wrap:wrap;">
+        <label for="secretCodeInput">Secret Code</label>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input id="secretCodeInput" class="text-input" type="text" inputmode="numeric" maxlength="12" placeholder="Enter secret #..." style="max-width:170px; padding:6px 10px; font-size:0.85rem;">
+          <button id="redeemCodeBtn" class="btn btn-sm btn-gold" type="button">Redeem</button>
+        </div>
+      </div>
+      <div id="secretCodeStatus" style="font-size:0.82rem; font-weight:700; color:#4ade80; min-height:16px; margin-bottom:2px;"></div>
       <div class="settings-row" style="border-bottom:none; padding-top:12px;">
         <span>Local Backup (Move profiles between computers)</span>
         <div style="display:flex; gap:8px;">
@@ -426,6 +459,7 @@
         <button class="lb-pill" type="button" data-lb-game="fighter">Fighter</button>
         <button class="lb-pill" type="button" data-lb-game="shooter">Starfighter</button>
         <button class="lb-pill" type="button" data-lb-game="dash">Geometry Dash</button>
+        <button class="lb-pill" type="button" data-lb-game="boss3d">3D Boss</button>
       </div>
 
       <div id="lbDiffTabs" class="lb-filter-row lb-diff-row" role="tablist" aria-label="Filter by Difficulty">
@@ -546,28 +580,40 @@
     </div>
   </div>
 
+  <!-- ==================== SECRET GAME 6 (3D BOSS ARENA) LOCK NOTICE ==================== -->
+  <div id="boss3dLockOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-label="3D Boss Arena Locked">
+    <div class="overlay-card">
+      <h2 class="ko-title" style="font-size:2.0rem; letter-spacing:2px; margin-bottom:8px;">3D BOSS ARENA LOCKED</h2>
+      <p id="boss3dLockMsg" class="result-sub">Beat each of the first 5 games once to unlock the Secret 3D Boss Fight!</p>
+      <div class="overlay-actions">
+        <button id="boss3dLockCloseBtn" class="btn btn-gold" type="button">Got It!</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Canonical SCRIPT_MANIFEST load order with cache-busting (verified by dev/verify.ps1) -->
-  <script defer src="js/core/namespace.js?v=1.1.22"></script>
-  <script defer src="js/core/contracts.js?v=1.1.22"></script>
-  <script defer src="js/core/event-bus.js?v=1.1.22"></script>
-  <script defer src="js/core/storage.js?v=1.1.22"></script>
-  <script defer src="js/core/leaderboard.js?v=1.1.22"></script>
-  <script defer src="js/core/audio.js?v=1.1.22"></script>
-  <script defer src="js/core/music.js?v=1.1.22"></script>
-  <script defer src="js/core/input.js?v=1.1.22"></script>
-  <script defer src="js/game/word-bank.js?v=1.1.22"></script>
-  <script defer src="js/game/typing-metrics.js?v=1.1.22"></script>
-  <script defer src="js/game/characters.js?v=1.1.22"></script>
-  <script defer src="js/game/sprites.js?v=1.1.22"></script>
-  <script defer src="js/game/platformer.js?v=1.1.22"></script>
-  <script defer src="js/game/dungeon.js?v=1.1.22"></script>
-  <script defer src="js/game/fighter.js?v=1.1.22"></script>
-  <script defer src="js/game/shooter.js?v=1.1.22"></script>
-  <script defer src="js/game/dash.js?v=1.1.22"></script>
-  <script defer src="js/ui/keyboard-hint.js?v=1.1.22"></script>
-  <script defer src="js/ui/carousel.js?v=1.1.22"></script>
-  <script defer src="js/ui/seasons.js?v=1.1.22"></script>
-  <script defer src="js/ui/screens.js?v=1.1.22"></script>
-  <script defer src="js/main.js?v=1.1.22"></script>
+  <script defer src="js/core/namespace.js?v=1.2.25"></script>
+  <script defer src="js/core/contracts.js?v=1.2.25"></script>
+  <script defer src="js/core/event-bus.js?v=1.2.25"></script>
+  <script defer src="js/core/storage.js?v=1.2.25"></script>
+  <script defer src="js/core/leaderboard.js?v=1.2.25"></script>
+  <script defer src="js/core/audio.js?v=1.2.25"></script>
+  <script defer src="js/core/music.js?v=1.2.25"></script>
+  <script defer src="js/core/input.js?v=1.2.25"></script>
+  <script defer src="js/game/word-bank.js?v=1.2.25"></script>
+  <script defer src="js/game/typing-metrics.js?v=1.2.25"></script>
+  <script defer src="js/game/characters.js?v=1.2.25"></script>
+  <script defer src="js/game/sprites.js?v=1.2.25"></script>
+  <script defer src="js/game/platformer.js?v=1.2.25"></script>
+  <script defer src="js/game/dungeon.js?v=1.2.25"></script>
+  <script defer src="js/game/fighter.js?v=1.2.25"></script>
+  <script defer src="js/game/shooter.js?v=1.2.25"></script>
+  <script defer src="js/game/dash.js?v=1.2.25"></script>
+  <script defer src="js/game/boss3d.js?v=1.2.25"></script>
+  <script defer src="js/ui/keyboard-hint.js?v=1.2.25"></script>
+  <script defer src="js/ui/carousel.js?v=1.2.25"></script>
+  <script defer src="js/ui/seasons.js?v=1.2.25"></script>
+  <script defer src="js/ui/screens.js?v=1.2.25"></script>
+  <script defer src="js/main.js?v=1.2.25"></script>
 </body>
 </html>

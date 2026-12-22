@@ -260,6 +260,46 @@
           drums: [1,1,3,1, 2,3,1,3, 1,1,3,1, 2,2,1,3, 1,1,3,1, 2,3,1,3, 1,2,1,2, 2,2,2,2]
         }
       ]
+    },
+    {
+      gameId: 'boss3d',
+      gameTitle: '3D Boss Arena',
+      themeClass: 'theme-boss3d',
+      tracks: [
+        {
+          id: 'B1',
+          name: 'Omega Colosseum',
+          vibe: 'Colossal 3D boss showdown with dramatic synth brass & pounding bass!',
+          bpm: 158,
+          leadWave: 'sawtooth',
+          bassWave: 'square',
+          lead: [64,0,67,71, 76,0,75,71, 72,0,76,79, 83,0,79,76, 74,0,77,81, 83,0,79,76, 75,71,75,79, 76,0,0,0],
+          bass: [40,40,52,40, 40,40,52,40, 48,48,60,48, 43,43,55,43, 45,45,57,45, 41,41,53,41, 47,47,59,47, 40,40,52,40],
+          drums: [1,3,1,3, 2,3,1,3, 1,3,1,3, 2,3,2,3, 1,3,1,3, 2,3,1,3, 1,1,2,1, 2,2,2,3]
+        },
+        {
+          id: 'B2',
+          name: 'Hyperdimension Clash',
+          vibe: 'Blistering cyber-3D boss battle synth arpeggios!',
+          bpm: 168,
+          leadWave: 'square',
+          bassWave: 'sawtooth',
+          lead: [69,72,76,81, 79,76,72,76, 68,71,76,80, 79,76,71,76, 69,72,77,81, 84,81,77,72, 76,79,83,88, 81,0,0,0],
+          bass: [45,33,45,33, 45,33,45,33, 44,32,44,32, 44,32,44,32, 41,29,41,29, 41,29,41,29, 40,40,44,44, 45,33,45,33],
+          drums: [1,1,3,1, 2,3,1,3, 1,1,3,1, 2,3,2,3, 1,1,3,1, 2,3,1,3, 1,2,1,2, 2,2,2,3]
+        },
+        {
+          id: 'B3',
+          name: 'Final Titan',
+          vibe: 'Heroic final-phase boss orchestra in 16-bit overdrive!',
+          bpm: 174,
+          leadWave: 'sawtooth',
+          bassWave: 'sawtooth',
+          lead: [62,65,69,74, 77,74,69,74, 60,64,67,72, 76,72,67,72, 58,62,65,70, 74,70,65,70, 69,73,76,81, 86,0,74,0],
+          bass: [38,38,50,38, 38,38,50,38, 36,36,48,36, 36,36,48,36, 34,34,46,34, 34,34,46,34, 45,45,57,45, 38,50,38,50],
+          drums: [1,3,2,3, 1,3,2,3, 1,3,2,3, 1,2,2,3, 1,3,2,3, 1,3,2,3, 1,1,2,1, 2,2,2,2]
+        }
+      ]
     }
   ];
 
@@ -269,7 +309,8 @@
     dungeon: 'P1',
     fighter: 'F1',
     shooter: 'S1',
-    dash: 'D1'
+    dash: 'D1',
+    boss3d: 'B1'
   };
 
   /** @type {Object<string, Object>} */

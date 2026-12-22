@@ -71,6 +71,7 @@
     const punchHand = o.punchHand || 0;
     const hideFrontArm = Boolean(o.hideFrontArm);
     const hideFrontLeg = Boolean(o.hideFrontLeg);
+    const hideTail = Boolean(o.hideTail);
     const silhouette = Boolean(o.silhouette);
     const customHero = o.customHero || null;
 
@@ -143,14 +144,14 @@
       bobY = -Math.abs(Math.sin(time * 7)) * 2.4 * u;
     }
 
-    _drawHeroBody(ctx, charId, 0, bobY, u, pose, time, punchHand, hideFrontArm, hideFrontLeg, customHero);
+    _drawHeroBody(ctx, charId, 0, bobY, u, pose, time, punchHand, hideFrontArm, hideFrontLeg, customHero, hideTail);
     ctx.restore();
   }
 
   /**
    * Internal pixel-art builder for each hero costume.
    */
-  function _drawHeroBody(ctx, charId, ox, oy, u, pose, time, punchHand, hideFrontArm, hideFrontLeg, customHeroOpt) {
+  function _drawHeroBody(ctx, charId, ox, oy, u, pose, time, punchHand, hideFrontArm, hideFrontLeg, customHeroOpt, hideTail) {
     const isRun = pose === 'run';
     const isJump = pose === 'jump';
     const isPunch = pose === 'punch';
@@ -492,11 +493,13 @@
       ctx.ellipse(ox, oy - 12 * u, 10.2 * u, 13.2 * u, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Animated black furry tail curling behind him!
-      px(ctx, ox, oy, u, -8.2, -7.2 + tailWag * 0.25, 3.8, 1.8, '#09090b');
-      px(ctx, ox, oy, u, -10.8, -8.8 + tailWag * 0.55, 3.2, 2.2, '#18181b');
-      px(ctx, ox, oy, u, -11.4, -11.2 + tailWag * 0.85, 2.6, 2.8, '#09090b');
-      px(ctx, ox, oy, u, -9.8, -12.6 + tailWag, 2.4, 1.8, '#27272a');
+      // Animated black furry tail curling behind him (hidden while stretching out to grab platforms!)
+      if (!hideTail) {
+        px(ctx, ox, oy, u, -8.2, -7.2 + tailWag * 0.25, 3.8, 1.8, '#09090b');
+        px(ctx, ox, oy, u, -10.8, -8.8 + tailWag * 0.55, 3.2, 2.2, '#18181b');
+        px(ctx, ox, oy, u, -11.4, -11.2 + tailWag * 0.85, 2.6, 2.8, '#09090b');
+        px(ctx, ox, oy, u, -9.8, -12.6 + tailWag, 2.4, 1.8, '#27272a');
+      }
 
       // Floating shadowy-white Hagoromo cloud scarf
       px(ctx, ox, oy, u, -9.0, -16.6 + cloudBob * 0.5, 4.4, 2.8, '#cbd5e1');
@@ -855,6 +858,541 @@
       } else {
         px(ctx, ox, oy, u, 4.2, -10.4, 2.2, 3.6, '#d97706');
         px(ctx, ox, oy, u, 4.1, -7.2, 2.4, 1.8, '#451a03');
+      }
+      return;
+    }
+
+    if (charId === 'cody') {
+      // --- COMMANDER CODY (212TH CLONE COMMANDER — DC-15 BLASTER & JETPACK!) ---
+      const leftLegY = isJump ? -5.5 : -5;
+      const rightLegY = isJump ? -4.5 : -5;
+      const isFiring = isPunch || isKick;
+
+      // Tactical Republic Jetpack on back (ignites with flames during jump!)
+      px(ctx, ox, oy, u, -7.8, -13.0, 3.0, 6.4, '#64748b');
+      px(ctx, ox, oy, u, -7.4, -12.4, 2.2, 2.0, '#f97316');
+      px(ctx, ox, oy, u, -7.5, -6.8, 2.4, 1.0, '#334155');
+      if (isJump) {
+        const jFlame = 2.4 + Math.sin(time * 32) * 0.8;
+        px(ctx, ox, oy, u, -7.2, -5.8, 1.8, jFlame, '#f97316');
+        px(ctx, ox, oy, u, -6.9, -5.8, 1.1, jFlame * 0.65, '#38bdf8');
+      }
+
+      // White Clone plastoid legs + 212th orange knee/shin markings + dark joints
+      px(ctx, ox, oy, u, -4 - stride * 0.8, leftLegY, 3.0, 4.8, '#e2e8f0');
+      px(ctx, ox, oy, u, -4 - stride * 0.8, leftLegY + 1.4, 3.0, 1.1, '#f97316');
+      px(ctx, ox, oy, u, -4.2 - stride * 0.8, leftLegY + 3.8, 3.6, 1.2, '#cbd5e1');
+      if (isKick) {
+        px(ctx, ox, oy, u, 2.0, -7.6, 8.8, 2.8, '#f8fafc');
+        px(ctx, ox, oy, u, 5.2, -7.6, 2.2, 2.8, '#f97316');
+        px(ctx, ox, oy, u, 10.2, -8.0, 3.4, 3.5, '#cbd5e1');
+      } else {
+        px(ctx, ox, oy, u, 1.0 + stride * 0.8, rightLegY, 3.0, 4.8, '#f8fafc');
+        px(ctx, ox, oy, u, 1.0 + stride * 0.8, rightLegY + 1.4, 3.0, 1.1, '#f97316');
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 3.8, 3.6, 1.2, '#cbd5e1');
+      }
+
+      // 212th Attack Battalion white & bright-orange Clone chest armor + tactical belt
+      px(ctx, ox, oy, u, -4.9, -13.0, 9.8, 8.2, '#f8fafc');
+      px(ctx, ox, oy, u, -4.9, -13.0, 2.0, 8.2, '#cbd5e1');
+      px(ctx, ox, oy, u, -4.8, -13.0, 9.6, 2.4, '#f97316'); // 212th orange shoulder/collar band!
+      px(ctx, ox, oy, u, -2.0, -10.8, 4.4, 2.4, '#fb923c'); // Chest emblem plate
+      px(ctx, ox, oy, u, -1.2, -10.2, 2.8, 1.2, '#e2e8f0');
+      px(ctx, ox, oy, u, -4.9, -7.2, 9.8, 1.8, '#1e293b'); // Black tactical belt
+      px(ctx, ox, oy, u, -3.4, -7.0, 1.4, 1.4, '#f8fafc');
+      px(ctx, ox, oy, u, 2.0, -7.0, 1.4, 1.4, '#f8fafc');
+
+      // Back armored arm + orange pauldron
+      const backArmY = armsUp ? -17.2 : -12.0;
+      px(ctx, ox, oy, u, -7.0, backArmY, 2.4, 5.2, '#e2e8f0');
+      px(ctx, ox, oy, u, -7.1, backArmY, 2.5, 1.8, '#f97316');
+      px(ctx, ox, oy, u, -7.0, backArmY + (armsUp ? -1.4 : 4.2), 2.4, 1.6, '#0f172a');
+
+      // Iconic Phase II Clone Commander Helmet: white shell, 212th orange visor, black T-visor & antenna!
+      px(ctx, ox, oy, u, -4.8, -23.0, 1.0, 4.0, '#64748b'); // Side helmet antenna!
+      px(ctx, ox, oy, u, -4.5, -20.6, 9.0, 8.0, '#f8fafc');
+      px(ctx, ox, oy, u, -4.5, -20.6, 2.0, 8.0, '#cbd5e1');
+      px(ctx, ox, oy, u, -1.2, -21.4, 3.0, 1.4, '#f97316'); // Top crest fin
+      // Signature orange sun visor brim sticking forward!
+      px(ctx, ox, oy, u, -4.6, -18.8, 10.6, 1.6, '#f97316');
+      px(ctx, ox, oy, u, -4.6, -18.8, 9.4, 0.7, '#fb923c');
+      // Classic Clone Trooper black T-visor!
+      px(ctx, ox, oy, u, -1.6, -17.1, 6.0, 1.5, '#0f172a');
+      px(ctx, ox, oy, u, 1.1, -17.1, 1.6, 3.8, '#0f172a');
+      // Chin respirator vent
+      px(ctx, ox, oy, u, -0.4, -13.9, 4.4, 1.1, '#475569');
+
+      // Front arm + DC-15 Blaster Rifle (blasts glowing cyan-blue Republic plasma!)
+      if (isFiring) {
+        const reach = punchHand === 0 ? 11.4 : 12.6;
+        px(ctx, ox, oy, u, 4.0, -12.0, 4.4, 2.5, '#f8fafc');
+        px(ctx, ox, oy, u, 4.0, -12.0, 2.0, 2.5, '#f97316');
+        px(ctx, ox, oy, u, 8.0, -12.1, 1.8, 2.4, '#0f172a');
+        // Sleek DC-15 Blaster Rifle barrel!
+        px(ctx, ox, oy, u, 8.6, -12.4, 7.6, 2.2, '#1e293b');
+        px(ctx, ox, oy, u, 10.6, -12.8, 4.8, 0.9, '#64748b');
+        // Blazing cyan-blue Republic plasma bolt streaking from muzzle!
+        px(ctx, ox, oy, u, 16.0, -12.3, reach - 3.0, 2.0, '#38bdf8');
+        px(ctx, ox, oy, u, 16.4, -11.9, reach - 3.6, 1.0, '#ffffff');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.4, -17.6, 2.4, 5.8, '#f8fafc');
+        px(ctx, ox, oy, u, 4.2 + waveOffset, -19.6, 2.6, 2.0, '#0f172a');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.6, -17.5, 2.4, 5.8, '#f8fafc');
+        px(ctx, ox, oy, u, 4.5, -19.4, 2.5, 2.0, '#0f172a');
+        // Blaster held triumphantly aloft!
+        px(ctx, ox, oy, u, 5.4, -23.0, 2.0, 4.8, '#1e293b');
+      } else {
+        px(ctx, ox, oy, u, 4.6, -12.0, 2.4, 4.8, '#f8fafc');
+        px(ctx, ox, oy, u, 4.6, -12.0, 2.4, 1.8, '#f97316');
+        px(ctx, ox, oy, u, 4.6, -7.8, 2.4, 1.7, '#0f172a');
+        // DC-15 Blaster held ready at hip!
+        px(ctx, ox, oy, u, 6.0, -8.8, 6.2, 1.9, '#1e293b');
+        px(ctx, ox, oy, u, 7.6, -9.2, 3.6, 0.7, '#64748b');
+      }
+      return;
+    }
+
+    if (charId === 'ronaldo') {
+      // --- RONALDO (SOCCER LEGEND #7 — FLAMING BICYCLE KICK & SIUUU!) ---
+      const leftLegY = isJump ? -5.6 : -5;
+      const rightLegY = isJump ? -4.4 : -5;
+      const isSoccerAttack = isKick || isPunch;
+
+      // Dark-green athletic shorts + tan legs + crimson socks + gleaming gold cleats!
+      px(ctx, ox, oy, u, -4.1 - stride * 0.85, leftLegY, 3.0, 2.2, '#14532d');
+      px(ctx, ox, oy, u, -3.8 - stride * 0.85, leftLegY + 2.0, 2.4, 1.1, '#e0ac69');
+      px(ctx, ox, oy, u, -3.9 - stride * 0.85, leftLegY + 3.0, 2.6, 1.2, '#b91c1c');
+      px(ctx, ox, oy, u, -4.3 - stride * 0.85, leftLegY + 4.0, 3.8, 1.1, '#facc15');
+      if (isSoccerAttack) {
+        const kickReach = isKick ? 10.6 : (punchHand === 0 ? 9.6 : 11.2);
+        const kickY = isKick ? -8.6 : -7.2;
+        px(ctx, ox, oy, u, 1.6, kickY, 3.2, 2.7, '#166534');
+        px(ctx, ox, oy, u, 4.6, kickY + 0.3, kickReach - 4.4, 2.2, '#e0ac69');
+        px(ctx, ox, oy, u, 4.6 + kickReach - 6.6, kickY + 0.2, 2.4, 2.3, '#dc2626');
+        px(ctx, ox, oy, u, 2.0 + kickReach - 0.8, kickY - 0.2, 3.6, 3.2, '#facc15');
+        // Fiery soccer ball blasting off his gold cleat!
+        const bx = 2.0 + kickReach + 3.2;
+        const by = kickY - 0.8;
+        px(ctx, ox, oy, u, bx - 0.6, by - 0.6, 4.6, 4.6, '#f97316');
+        px(ctx, ox, oy, u, bx, by, 3.4, 3.4, '#f8fafc');
+        px(ctx, ox, oy, u, bx + 1.0, by + 1.0, 1.4, 1.4, '#0f172a');
+      } else {
+        px(ctx, ox, oy, u, 1.1 + stride * 0.85, rightLegY, 3.0, 2.2, '#166534');
+        px(ctx, ox, oy, u, 1.4 + stride * 0.85, rightLegY + 2.0, 2.4, 1.1, '#e0ac69');
+        px(ctx, ox, oy, u, 1.3 + stride * 0.85, rightLegY + 3.0, 2.6, 1.2, '#dc2626');
+        px(ctx, ox, oy, u, 0.9 + stride * 0.85, rightLegY + 4.0, 3.8, 1.1, '#facc15');
+      }
+
+      // Iconic Crimson & Dark-Green #7 Soccer Jersey with Gold Trim!
+      px(ctx, ox, oy, u, -4.8, -13.0, 9.6, 8.2, '#dc2626');
+      px(ctx, ox, oy, u, -4.8, -13.0, 2.0, 8.2, '#991b1b');
+      px(ctx, ox, oy, u, -4.8, -7.8, 9.6, 2.8, '#166534'); // Green diagonal/bottom sash!
+      px(ctx, ox, oy, u, -4.8, -8.2, 9.6, 0.6, '#facc15'); // Gold stripe
+      // Crisp white/gold '#7' crest on chest!
+      px(ctx, ox, oy, u, -1.2, -11.6, 2.8, 0.8, '#fef08a');
+      px(ctx, ox, oy, u, 0.8, -10.8, 0.9, 1.0, '#fef08a');
+      px(ctx, ox, oy, u, 0.2, -9.8, 0.9, 1.1, '#fef08a');
+
+      // Back arm (wide-out iconic SIUUU celebration on victory!)
+      if (isVictory) {
+        px(ctx, ox, oy, u, -9.0, -12.6, 4.4, 2.2, '#991b1b');
+        px(ctx, ox, oy, u, -10.6, -12.4, 2.0, 2.0, '#e0ac69');
+      } else {
+        const backArmY = armsUp ? -17.2 : -12.0;
+        px(ctx, ox, oy, u, -6.9, backArmY, 2.3, 2.8, '#991b1b');
+        px(ctx, ox, oy, u, -6.9, backArmY + (armsUp ? -2.2 : 2.6), 2.3, 3.2, '#e0ac69');
+      }
+
+      // Athletic head + styled dark-brown fade hair + bright confident grin!
+      px(ctx, ox, oy, u, -4.1, -19.8, 8.2, 7.2, '#e0ac69');
+      // Sharp determined eyes
+      px(ctx, ox, oy, u, -0.7, -17.2, 1.6, 1.7, '#0f172a');
+      px(ctx, ox, oy, u, 2.1, -17.2, 1.6, 1.7, '#0f172a');
+      px(ctx, ox, oy, u, -0.1, -17.0, 0.6, 0.6, '#ffffff');
+      px(ctx, ox, oy, u, 2.7, -17.0, 0.6, 0.6, '#ffffff');
+      // Bright superstar smile
+      px(ctx, ox, oy, u, 0.2, -14.6, 3.2, 1.1, '#ffffff');
+      // Styled dark-brown hair with crisp spiky top
+      px(ctx, ox, oy, u, -4.4, -20.8, 8.8, 2.4, '#292524');
+      px(ctx, ox, oy, u, -3.2, -22.1, 6.8, 1.6, '#44403c');
+      px(ctx, ox, oy, u, -4.4, -18.8, 1.5, 2.0, '#292524');
+
+      // Front arm (iconic wide-open SIUUU victory pose, cheerful wave, or athletic balance!)
+      if (isVictory) {
+        px(ctx, ox, oy, u, 4.6, -12.6, 4.4, 2.2, '#dc2626');
+        px(ctx, ox, oy, u, 8.6, -12.4, 2.0, 2.0, '#e0ac69');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.4, -17.4, 2.3, 5.6, '#e0ac69');
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.2, -13.6, 2.3, 2.4, '#dc2626');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.5, -17.4, 2.3, 5.6, '#e0ac69');
+        px(ctx, ox, oy, u, 4.5, -13.6, 2.3, 2.4, '#dc2626');
+      } else {
+        px(ctx, ox, oy, u, 4.5, -12.0, 2.3, 2.8, '#dc2626');
+        px(ctx, ox, oy, u, 4.5, -9.4, 2.3, 3.2, '#e0ac69');
+      }
+      return;
+    }
+
+    if (charId === 'link') {
+      // --- LINK (HERO OF TIME — MASTER SWORD & HYLIAN SHIELD!) ---
+      const leftLegY = isJump ? -5.5 : -5;
+      const rightLegY = isJump ? -4.5 : -5;
+      const capWave = Math.sin(time * 8) * 1.1 + (isJump || isRun ? 2.0 : 0);
+
+      // Iconic Blue Hylian Shield strapped cleanly on back / off-side!
+      px(ctx, ox, oy, u, -8.4, -13.4, 4.6, 7.6, '#cbd5e1'); // Silver rim
+      px(ctx, ox, oy, u, -7.8, -12.8, 3.4, 6.4, '#1d4ed8'); // Royal Hylian blue
+      px(ctx, ox, oy, u, -7.2, -12.0, 2.2, 1.4, '#facc15'); // Golden Triforce crest
+      px(ctx, ox, oy, u, -7.2, -9.8, 2.2, 2.2, '#dc2626');  // Crimson loftwing crest
+
+      // White Hero tights & brown leather adventuring boots!
+      px(ctx, ox, oy, u, -4 - stride * 0.8, leftLegY, 2.9, 2.5, '#f8fafc');
+      px(ctx, ox, oy, u, -4.3 - stride * 0.8, leftLegY + 2.3, 3.6, 2.7, '#78350f');
+      px(ctx, ox, oy, u, -4.3 - stride * 0.8, leftLegY + 2.3, 3.6, 0.8, '#92400e');
+      if (isKick) {
+        px(ctx, ox, oy, u, 2.2, -7.6, 8.6, 2.8, '#f8fafc');
+        px(ctx, ox, oy, u, 9.8, -8.2, 3.8, 3.6, '#78350f');
+      } else {
+        px(ctx, ox, oy, u, 1.1 + stride * 0.8, rightLegY, 2.9, 2.5, '#f8fafc');
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 2.3, 3.6, 2.7, '#78350f');
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 2.3, 3.6, 0.8, '#92400e');
+      }
+
+      // Forest-green Hero of Time Tunic + brown leather cross-strap & golden belt buckle!
+      px(ctx, ox, oy, u, -5.0, -13.0, 10.0, 8.6, '#16a34a');
+      px(ctx, ox, oy, u, -5.0, -13.0, 2.2, 8.6, '#15803d');
+      px(ctx, ox, oy, u, 2.8, -13.0, 2.2, 8.6, '#22c55e');
+      // White undershirt collar
+      px(ctx, ox, oy, u, -1.6, -13.0, 3.6, 1.6, '#f8fafc');
+      // Brown leather shoulder strap + belt + gold buckle
+      px(ctx, ox, oy, u, -3.6, -12.6, 1.4, 5.8, '#78350f');
+      px(ctx, ox, oy, u, -5.0, -7.4, 10.0, 1.7, '#78350f');
+      px(ctx, ox, oy, u, -1.1, -7.6, 2.4, 2.0, '#facc15');
+
+      // Back arm
+      const backArmY = armsUp ? -17.2 : -12.0;
+      px(ctx, ox, oy, u, -7.0, backArmY, 2.3, 4.8, '#15803d');
+      px(ctx, ox, oy, u, -7.0, backArmY + (armsUp ? -1.4 : 4.2), 2.3, 1.8, '#fde2c4');
+
+      // Pointed green Hero's Cap fluttering behind head!
+      px(ctx, ox, oy, u, -9.8 - capWave * 0.45, -19.8, 6.2 + capWave * 0.3, 3.0, '#15803d');
+      px(ctx, ox, oy, u, -11.4 - capWave * 0.6, -18.4, 3.2, 2.0, '#166534');
+
+      // Head + golden-blonde Hero hair + pointed Hylian ear + bright blue eyes!
+      px(ctx, ox, oy, u, -4.1, -19.8, 8.2, 7.2, '#fde2c4');
+      px(ctx, ox, oy, u, -5.4, -17.2, 1.6, 1.3, '#fde2c4'); // Pointed Hylian ear!
+      // Heroic blue eyes
+      px(ctx, ox, oy, u, -0.7, -17.1, 1.6, 1.8, '#0f172a');
+      px(ctx, ox, oy, u, 2.1, -17.1, 1.6, 1.8, '#0f172a');
+      px(ctx, ox, oy, u, -0.4, -16.8, 1.0, 1.2, '#2563eb');
+      px(ctx, ox, oy, u, 2.4, -16.8, 1.0, 1.2, '#2563eb');
+      px(ctx, ox, oy, u, 0.1, -17.0, 0.5, 0.5, '#ffffff');
+      px(ctx, ox, oy, u, 2.9, -17.0, 0.5, 0.5, '#ffffff');
+      px(ctx, ox, oy, u, 0.5, -14.4, 2.4, 0.8, '#9a3412');
+      // Golden-blonde sideburns & parted bangs + green cap crown!
+      px(ctx, ox, oy, u, -4.4, -19.8, 8.8, 2.2, '#facc15');
+      px(ctx, ox, oy, u, -4.4, -18.4, 2.0, 3.6, '#eab308');
+      px(ctx, ox, oy, u, 2.6, -18.4, 1.8, 2.2, '#fde047');
+      px(ctx, ox, oy, u, -4.6, -22.2, 9.2, 3.0, '#16a34a');
+      px(ctx, ox, oy, u, -3.6, -22.8, 7.2, 1.2, '#22c55e');
+
+      // Front arm + ICONIC MASTER SWORD (blue winged hilt, gold gem, gleaming cyan-silver blade!)
+      if (isPunch) {
+        const reach = punchHand === 0 ? 11.8 : 13.4;
+        const slashY = punchHand === 0 ? -12.0 : -14.0;
+        px(ctx, ox, oy, u, 4.0, slashY, 4.2, 2.5, '#22c55e');
+        px(ctx, ox, oy, u, 8.0, slashY - 0.1, 2.0, 2.4, '#fde2c4');
+        // Winged Royal-Blue Master Sword crossguard + gold Triforce gem!
+        px(ctx, ox, oy, u, 9.6, slashY - 2.0, 1.6, 6.2, '#3b82f6');
+        px(ctx, ox, oy, u, 9.9, slashY + 0.4, 1.0, 1.4, '#facc15');
+        // Gleaming Master Sword blade + sacred cyan-gold slash arc!
+        px(ctx, ox, oy, u, 11.2, slashY - 0.1, reach - 1.2, 2.1, '#e2e8f0');
+        px(ctx, ox, oy, u, 11.4, slashY + 0.4, reach - 1.6, 0.9, '#ffffff');
+        px(ctx, ox, oy, u, 11.2 + reach - 2.4, slashY - 3.6, 2.4, 9.0, '#38bdf8');
+        px(ctx, ox, oy, u, 11.2 + reach - 1.4, slashY - 2.4, 1.2, 6.4, '#fef08a');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.4 + waveOffset * 0.4, -17.6, 2.3, 5.8, '#22c55e');
+        px(ctx, ox, oy, u, 4.2 + waveOffset, -19.6, 2.6, 2.1, '#fde2c4');
+      } else if (armsUp) {
+        // Holding the Master Sword triumphantly skyward!
+        px(ctx, ox, oy, u, 4.6, -17.5, 2.3, 5.8, '#22c55e');
+        px(ctx, ox, oy, u, 4.5, -19.4, 2.5, 2.0, '#fde2c4');
+        px(ctx, ox, oy, u, 3.0, -21.0, 5.6, 1.5, '#3b82f6');
+        px(ctx, ox, oy, u, 5.1, -20.8, 1.3, 1.1, '#facc15');
+        px(ctx, ox, oy, u, 4.8, -30.5, 2.0, 9.6, '#e2e8f0');
+        px(ctx, ox, oy, u, 5.4, -30.2, 0.8, 9.0, '#ffffff');
+      } else {
+        px(ctx, ox, oy, u, 4.6, -12.0, 2.3, 4.8, '#22c55e');
+        px(ctx, ox, oy, u, 4.6, -7.8, 2.3, 1.8, '#fde2c4');
+        // Master Sword held ready at his side!
+        px(ctx, ox, oy, u, 5.8, -9.6, 1.4, 4.4, '#3b82f6');
+        px(ctx, ox, oy, u, 7.2, -8.2, 7.2, 1.6, '#e2e8f0');
+      }
+      return;
+    }
+
+    if (charId === 'lil_timmy') {
+      // --- LIL TIMMY (HALF-SIZE TINY KID WITH SPINNING PROPELLER CAP & IPAD!) ---
+      // Intentionally scaled to ~54% height so he is genuinely HALF the size of a normal hero!
+      const tu = u * 0.54;
+      const leftLegY = isJump ? -5.5 : -5;
+      const rightLegY = isJump ? -4.5 : -5;
+
+      // Tiny denim overalls legs + oversized chunky red-and-white kid sneakers!
+      px(ctx, ox, oy, tu, -4.0 - stride * 0.85, leftLegY, 3.0, 2.6, '#1d4ed8');
+      px(ctx, ox, oy, tu, -4.8 - stride * 0.85, leftLegY + 2.4, 4.8, 2.6, '#ef4444');
+      px(ctx, ox, oy, tu, -4.8 - stride * 0.85, leftLegY + 4.0, 4.8, 1.0, '#ffffff');
+      if (isKick) {
+        px(ctx, ox, oy, tu, 2.2, -7.4, 8.2, 2.8, '#2563eb');
+        px(ctx, ox, oy, tu, 9.2, -8.2, 5.0, 4.0, '#ef4444');
+        px(ctx, ox, oy, tu, 9.2, -5.2, 5.0, 1.0, '#ffffff');
+      } else {
+        px(ctx, ox, oy, tu, 1.0 + stride * 0.85, rightLegY, 3.0, 2.6, '#2563eb');
+        px(ctx, ox, oy, tu, 0.4 + stride * 0.85, rightLegY + 2.4, 4.8, 2.6, '#ef4444');
+        px(ctx, ox, oy, tu, 0.4 + stride * 0.85, rightLegY + 4.0, 4.8, 1.0, '#ffffff');
+      }
+
+      // Bright orange-and-cyan striped kid shirt + blue overalls with yellow buttons!
+      px(ctx, ox, oy, tu, -5.0, -13.0, 10.0, 8.2, '#f97316');
+      px(ctx, ox, oy, tu, -5.0, -11.4, 10.0, 1.6, '#38bdf8');
+      px(ctx, ox, oy, tu, -5.0, -8.8, 10.0, 4.0, '#2563eb');
+      px(ctx, ox, oy, tu, -3.4, -12.6, 1.8, 4.2, '#1d4ed8');
+      px(ctx, ox, oy, tu, 1.6, -12.6, 1.8, 4.2, '#1d4ed8');
+      px(ctx, ox, oy, tu, -3.1, -9.4, 1.2, 1.2, '#facc15');
+      px(ctx, ox, oy, tu, 1.9, -9.4, 1.2, 1.2, '#facc15');
+
+      // Back tiny arm
+      const backArmY = armsUp ? -17.4 : -12.0;
+      px(ctx, ox, oy, tu, -7.2, backArmY, 2.4, 4.6, '#ea580c');
+      px(ctx, ox, oy, tu, -7.2, backArmY + (armsUp ? -1.4 : 4.0), 2.4, 1.8, '#fde2c4');
+
+      // Cute slightly big kid head + OVERSIZED ROUND GLASSES + cheeky goofy grin!
+      px(ctx, ox, oy, tu, -4.8, -20.6, 9.6, 8.0, '#fde2c4');
+      // Oversized round black-framed glasses!
+      px(ctx, ox, oy, tu, -3.2, -18.2, 3.6, 3.4, '#0f172a');
+      px(ctx, ox, oy, tu, 1.0, -18.2, 3.6, 3.4, '#0f172a');
+      px(ctx, ox, oy, tu, 0.2, -17.0, 1.0, 0.9, '#0f172a'); // Bridge
+      px(ctx, ox, oy, tu, -2.5, -17.5, 2.2, 2.0, '#e0f2fe');
+      px(ctx, ox, oy, tu, 1.7, -17.5, 2.2, 2.0, '#e0f2fe');
+      px(ctx, ox, oy, tu, -1.6, -17.1, 1.1, 1.3, '#0f172a'); // Pupils
+      px(ctx, ox, oy, tu, 2.6, -17.1, 1.1, 1.3, '#0f172a');
+      // Huge goofy toothy grin!
+      px(ctx, ox, oy, tu, -1.2, -14.2, 4.4, 1.8, '#ffffff');
+      px(ctx, ox, oy, tu, -1.2, -14.2, 4.4, 0.5, '#7c2d12');
+
+      // ICONIC COLORFUL 4-PANEL PROPELLER CAP + SPINNING PROPELLER ON TOP!
+      px(ctx, ox, oy, tu, -5.2, -23.6, 3.4, 3.4, '#ef4444'); // Red panel
+      px(ctx, ox, oy, tu, -1.8, -23.6, 3.4, 3.4, '#facc15'); // Yellow panel
+      px(ctx, ox, oy, tu, 1.6, -23.6, 3.6, 3.4, '#22c55e');  // Green panel
+      px(ctx, ox, oy, tu, -5.2, -20.8, 12.6, 1.4, '#2563eb'); // Blue cap brim!
+      // Yellow propeller post + rapidly spinning propeller blades!
+      px(ctx, ox, oy, tu, -0.7, -25.4, 1.4, 2.0, '#facc15');
+      const spinW = 2.4 + Math.abs(Math.sin(time * 26)) * 6.8;
+      px(ctx, ox, oy, tu, -spinW, -26.2, spinW * 2, 1.2, '#e2e8f0');
+      px(ctx, ox, oy, tu, -spinW * 0.7, -26.2, spinW * 1.4, 0.8, '#facc15');
+
+      // Front arm + GLOWING BLUE IPAD (almost half his size!)
+      if (isPunch) {
+        px(ctx, ox, oy, tu, 4.4, -12.4, 4.6, 2.4, '#fde2c4');
+        // Swinging glowing iPad forward!
+        px(ctx, ox, oy, tu, 8.6, -16.8, 6.2, 8.6, '#1e293b');
+        px(ctx, ox, oy, tu, 9.4, -16.0, 4.6, 7.0, '#38bdf8');
+        px(ctx, ox, oy, tu, 10.2, -15.0, 1.4, 1.4, '#facc15');
+        px(ctx, ox, oy, tu, 12.0, -15.0, 1.4, 1.4, '#4ade80');
+        px(ctx, ox, oy, tu, 10.2, -12.8, 1.4, 1.4, '#f472b6');
+      } else if (isWave) {
+        px(ctx, ox, oy, tu, 4.6 + waveOffset * 0.4, -17.6, 2.4, 5.6, '#fde2c4');
+      } else if (armsUp) {
+        px(ctx, ox, oy, tu, 4.8, -17.6, 2.4, 5.6, '#fde2c4');
+      } else {
+        px(ctx, ox, oy, tu, 4.8, -12.0, 2.4, 4.6, '#f97316');
+        px(ctx, ox, oy, tu, 4.8, -7.8, 2.4, 1.8, '#fde2c4');
+        // Holding his trusty glowing iPad!
+        px(ctx, ox, oy, tu, 6.2, -11.4, 4.6, 6.0, '#1e293b');
+        px(ctx, ox, oy, tu, 6.8, -10.8, 3.4, 4.8, '#38bdf8');
+      }
+      return;
+    }
+
+    if (charId === 'omega_overlord') {
+      // --- OMEGA OVERLORD (PLAYABLE 16-BIT 3D ARENA BOSS TITAN!) ---
+      const hover = isJump ? -3.0 : Math.sin(time * 5.2) * 1.3;
+      const pulse = Math.sin(time * 8);
+      const isFiring = isPunch || isKick;
+
+      // Glowing violet-cyan hover energy ring beneath core
+      px(ctx, ox, oy, u, -4.4, -2.0 + hover * 0.3, 8.8, 1.1, '#7c3aed');
+      px(ctx, ox, oy, u, -3.0, -1.7 + hover * 0.3, 6.0, 0.7, '#38bdf8');
+
+      // Back hovering armored gauntlet
+      const backGx = -9.6;
+      const backGy = (armsUp ? -18.8 : -11.6) + hover + Math.cos(time * 5.2) * 0.9;
+      px(ctx, ox, oy, u, backGx, backGy, 3.6, 4.0, '#1e293b');
+      px(ctx, ox, oy, u, backGx + 0.5, backGy + 0.5, 2.6, 1.3, '#475569');
+      px(ctx, ox, oy, u, backGx - 0.3, backGy + 1.6, 4.2, 0.9, '#38bdf8');
+      px(ctx, ox, oy, u, backGx + 0.9, backGy + 4.0, 1.8, 1.4, '#8b5cf6');
+
+      // Back half of orbiting gyroscope energy ring
+      const ringTilt = Math.sin(time * 3.4) * 1.4;
+      px(ctx, ox, oy, u, -8.8, -13.6 + hover - ringTilt, 17.6, 1.5, '#0284c7');
+      px(ctx, ox, oy, u, -8.2, -13.3 + hover - ringTilt, 16.4, 0.8, '#38bdf8');
+
+      // Crown & lower obsidian armor spikes!
+      px(ctx, ox, oy, u, -2.0, -23.8 + hover, 4.0, 2.6, '#1e293b');
+      px(ctx, ox, oy, u, -1.0, -25.4 + hover, 2.0, 2.0, '#64748b');
+      px(ctx, ox, oy, u, -1.8, -5.6 + hover, 3.6, 2.0, '#1e293b');
+      px(ctx, ox, oy, u, -0.9, -4.0 + hover, 1.8, 1.4, '#8b5cf6');
+
+      // Central Obsidian Armored Sphere Core (layered 16-bit shading!)
+      px(ctx, ox, oy, u, -5.8, -20.6 + hover, 11.6, 14.4, '#0f172a');
+      px(ctx, ox, oy, u, -6.6, -18.8 + hover, 13.2, 10.8, '#1e293b');
+      px(ctx, ox, oy, u, -5.2, -19.8 + hover, 10.4, 12.6, '#334155');
+      // Crisp anime/16-bit metallic top sheen highlight
+      px(ctx, ox, oy, u, -3.6, -19.2 + hover, 5.2, 2.4, '#64748b');
+      px(ctx, ox, oy, u, -2.4, -18.8 + hover, 2.6, 1.2, '#cbd5e1');
+
+      // Glowing Equatorial Violet/Cyan Core Belt!
+      px(ctx, ox, oy, u, -6.8, -14.0 + hover, 13.6, 2.2, '#8b5cf6');
+      px(ctx, ox, oy, u, -6.2, -13.6 + hover, 12.4, 1.0, '#c084fc');
+
+      // Iconic Glowing Crimson Tracking Boss Visor Eye!
+      px(ctx, ox, oy, u, -2.6, -15.6 + hover, 7.6, 4.2, '#020617');
+      px(ctx, ox, oy, u, -2.2, -15.2 + hover, 6.8, 3.4, '#0f172a');
+      px(ctx, ox, oy, u, -2.6, -15.8 + hover, 7.6, 0.7, '#38bdf8');
+      px(ctx, ox, oy, u, -2.6, -11.4 + hover, 7.6, 0.7, '#38bdf8');
+      const eyeShift = isFiring ? 1.2 : Math.sin(time * 2.5) * 0.6;
+      px(ctx, ox, oy, u, 0.2 + eyeShift, -14.8 + hover, 3.0, 2.6, '#e11d48');
+      px(ctx, ox, oy, u, 0.8 + eyeShift, -14.4 + hover, 1.8, 1.8, '#fb7185');
+      px(ctx, ox, oy, u, 1.0 + eyeShift, -14.2 + hover, 0.9, 0.9, '#ffffff');
+
+      // Orbiting mini radiant cyan orbs around crown!
+      const orbX = Math.cos(time * 4.2) * 7.8;
+      px(ctx, ox, oy, u, orbX - 1.0, -21.6 + hover + pulse * 0.6, 2.0, 2.0, '#38bdf8');
+      px(ctx, ox, oy, u, -orbX - 1.0, -21.2 + hover - pulse * 0.6, 1.8, 1.8, '#e879f9');
+
+      // Front diagonal gyroscope ring stripe
+      px(ctx, ox, oy, u, -6.0, -10.8 + hover + ringTilt * 0.6, 12.6, 1.2, '#38bdf8');
+
+      // Front floating armored gauntlet (blasts cyan-crimson beam on punch/kick!)
+      if (isFiring) {
+        const reach = punchHand === 0 ? 11.4 : 13.0;
+        px(ctx, ox, oy, u, 6.8, -13.6 + hover, 4.4, 4.2, '#1e293b');
+        px(ctx, ox, oy, u, 7.4, -13.0 + hover, 3.2, 1.6, '#64748b');
+        px(ctx, ox, oy, u, 6.5, -11.6 + hover, 5.0, 1.0, '#38bdf8');
+        // Blazing crimson-violet plasma blast!
+        px(ctx, ox, oy, u, 11.2, -13.0 + hover, reach - 2.6, 3.0, '#8b5cf6');
+        px(ctx, ox, oy, u, 11.4, -12.4 + hover, reach - 3.0, 1.8, '#38bdf8');
+        px(ctx, ox, oy, u, 11.8, -11.9 + hover, reach - 4.0, 0.8, '#ffffff');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 6.6 + waveOffset * 0.6, -18.8 + hover, 3.8, 4.2, '#1e293b');
+        px(ctx, ox, oy, u, 6.3 + waveOffset * 0.6, -16.8 + hover, 4.4, 1.0, '#38bdf8');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 6.8, -19.2 + hover, 3.8, 4.2, '#1e293b');
+        px(ctx, ox, oy, u, 6.5, -17.2 + hover, 4.4, 1.0, '#fde047');
+      } else {
+        const frontGy = -11.4 + hover - Math.cos(time * 5.2) * 0.9;
+        px(ctx, ox, oy, u, 6.4, frontGy, 3.8, 4.2, '#1e293b');
+        px(ctx, ox, oy, u, 6.9, frontGy + 0.5, 2.8, 1.4, '#64748b');
+        px(ctx, ox, oy, u, 6.1, frontGy + 1.8, 4.4, 1.0, '#38bdf8');
+        px(ctx, ox, oy, u, 7.4, frontGy + 4.2, 1.8, 1.4, '#8b5cf6');
+      }
+      return;
+    }
+
+    if (charId === 'dr_doom') {
+      // --- DOCTOR DOOM (IRON SOVEREIGN — SILVER MASK, EMERALD CLOAK & DOOMBOT SUMMONER!) ---
+      const leftLegY = isJump ? -5.5 : -5;
+      const rightLegY = isJump ? -4.5 : -5;
+      const capeWave = Math.sin(time * 8.5) * 1.1;
+      const isBlast = isPunch || isKick;
+
+      // Billowing royal emerald-green Latverian cape behind Doom!
+      px(ctx, ox, oy, u, -8.8 - capeWave * 0.45, -14.0, 5.0, 12.2, '#14532d');
+      px(ctx, ox, oy, u, -7.8 - capeWave * 0.25, -13.6, 3.4, 11.4, '#15803d');
+      px(ctx, ox, oy, u, -6.8 - capeWave * 0.15, -13.2, 1.8, 10.6, '#16a34a');
+
+      // Armored steel legs & heavy metallic Doom boots
+      px(ctx, ox, oy, u, -4.1 - stride * 0.8, leftLegY, 3.1, 4.0, '#64748b');
+      px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 3.4, 3.9, 1.7, '#94a3b8');
+      px(ctx, ox, oy, u, -4.4 - stride * 0.8, leftLegY + 4.4, 3.9, 0.7, '#334155');
+      if (isKick) {
+        px(ctx, ox, oy, u, 2.2, -7.8, 9.2, 3.0, '#94a3b8');
+        px(ctx, ox, oy, u, 10.6, -8.3, 4.0, 3.6, '#cbd5e1');
+        // Green arcane boot shockwave!
+        px(ctx, ox, oy, u, 14.4, -8.0, 2.6, 3.0, '#22c55e');
+      } else {
+        px(ctx, ox, oy, u, 1.0 + stride * 0.8, rightLegY, 3.1, 4.0, '#94a3b8');
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 3.4, 3.9, 1.7, '#cbd5e1');
+        px(ctx, ox, oy, u, 0.8 + stride * 0.8, rightLegY + 4.4, 3.9, 0.7, '#475569');
+      }
+
+      // Emerald-green Sovereign Tunic over brushed Steel Chestplate + Twin Golden Cape Clasps!
+      px(ctx, ox, oy, u, -5.0, -13.4, 10.0, 8.6, '#15803d');
+      px(ctx, ox, oy, u, -5.0, -13.4, 2.2, 8.6, '#14532d');
+      px(ctx, ox, oy, u, -3.2, -13.0, 6.4, 4.2, '#94a3b8'); // Steel chest armor plate
+      px(ctx, ox, oy, u, -2.4, -12.6, 4.8, 1.6, '#cbd5e1'); // Metallic highlight
+      // Twin Iconic Golden Circular Cape Clasps on chest!
+      px(ctx, ox, oy, u, -4.2, -12.8, 2.1, 2.1, '#facc15');
+      px(ctx, ox, oy, u, 2.1, -12.8, 2.1, 2.1, '#facc15');
+      px(ctx, ox, oy, u, -3.7, -12.3, 1.0, 1.0, '#fef08a');
+      px(ctx, ox, oy, u, 2.6, -12.3, 1.0, 1.0, '#fef08a');
+      // Heavy brown & gold sovereign utility belt + tunic skirt tab
+      px(ctx, ox, oy, u, -5.1, -7.6, 10.2, 1.9, '#78350f');
+      px(ctx, ox, oy, u, -1.4, -7.8, 2.8, 2.2, '#facc15');
+      px(ctx, ox, oy, u, -2.2, -5.8, 4.4, 2.6, '#16a34a');
+
+      // Back armored gauntlet
+      const backArmY = armsUp ? -17.8 : -12.2;
+      px(ctx, ox, oy, u, -7.3, backArmY, 2.5, 4.8, '#94a3b8');
+      px(ctx, ox, oy, u, -7.4, backArmY + (armsUp ? -1.4 : 4.2), 2.7, 2.0, '#cbd5e1');
+      if (armsUp) {
+        px(ctx, ox, oy, u, -8.0, backArmY - 2.6, 3.8, 2.0, '#4ade80');
+      }
+
+      // ICONIC EMERALD-GREEN HOOD & GLEAMING SILVER IRON DOOM MASK!
+      px(ctx, ox, oy, u, -5.4, -21.8, 10.8, 9.2, '#14532d'); // Deep outer hood
+      px(ctx, ox, oy, u, -4.9, -21.4, 9.8, 8.6, '#16a34a');  // Emerald hood top & cowl
+      px(ctx, ox, oy, u, -4.4, -21.6, 8.8, 1.5, '#22c55e');  // Hood ridge highlight
+      // Inner shadowed hood recess + Gleaming Silver Iron Faceplate Mask!
+      px(ctx, ox, oy, u, -3.6, -19.8, 8.2, 7.0, '#0f172a');
+      px(ctx, ox, oy, u, -3.0, -19.4, 7.2, 6.4, '#cbd5e1');  // Silver iron mask!
+      px(ctx, ox, oy, u, -3.0, -19.4, 1.6, 6.4, '#94a3b8');  // Mask cheek shadow
+      px(ctx, ox, oy, u, 0.2, -19.4, 2.4, 1.4, '#f8fafc');   // Metallic forehead glint
+      // Fierce glowing emerald eyes inside dark armored eye slits!
+      px(ctx, ox, oy, u, -1.8, -17.6, 2.4, 1.5, '#0f172a');
+      px(ctx, ox, oy, u, 1.4, -17.6, 2.4, 1.5, '#0f172a');
+      px(ctx, ox, oy, u, -1.2, -17.3, 1.3, 0.9, '#4ade80');
+      px(ctx, ox, oy, u, 2.0, -17.3, 1.3, 0.9, '#4ade80');
+      // Riveted iron mouth-plate grill!
+      px(ctx, ox, oy, u, -1.4, -14.8, 4.6, 1.5, '#475569');
+      px(ctx, ox, oy, u, -0.8, -14.6, 0.7, 1.1, '#0f172a');
+      px(ctx, ox, oy, u, 0.6, -14.6, 0.7, 1.1, '#0f172a');
+      px(ctx, ox, oy, u, 2.0, -14.6, 0.7, 1.1, '#0f172a');
+
+      // Front Steel Gauntlet crackling with Emerald-Green Arcane Plasma!
+      if (isBlast) {
+        const reach = punchHand === 0 ? 11.4 : 13.0;
+        px(ctx, ox, oy, u, 4.4, -12.4, 4.8, 2.7, '#94a3b8');
+        px(ctx, ox, oy, u, 8.8, -12.8, 2.4, 3.4, '#cbd5e1');
+        // Blazing emerald Doom arcane blast!
+        px(ctx, ox, oy, u, 11.0, -13.2, reach - 2.4, 4.0, '#16a34a');
+        px(ctx, ox, oy, u, 11.4, -12.4, reach - 3.0, 2.4, '#4ade80');
+        px(ctx, ox, oy, u, 11.8, -11.7, reach - 4.0, 1.0, '#ffffff');
+      } else if (isWave) {
+        px(ctx, ox, oy, u, 4.6 + waveOffset * 0.4, -17.8, 2.5, 5.8, '#94a3b8');
+        px(ctx, ox, oy, u, 4.4 + waveOffset, -19.8, 2.8, 2.2, '#cbd5e1');
+      } else if (armsUp) {
+        px(ctx, ox, oy, u, 4.8, -17.8, 2.5, 5.8, '#94a3b8');
+        px(ctx, ox, oy, u, 4.6, -19.8, 2.8, 2.2, '#cbd5e1');
+        px(ctx, ox, oy, u, 3.8, -21.8, 4.4, 2.2, '#4ade80');
+        px(ctx, ox, oy, u, 4.8, -21.2, 2.4, 1.0, '#ffffff');
+      } else {
+        px(ctx, ox, oy, u, 4.8, -12.2, 2.5, 4.8, '#94a3b8');
+        px(ctx, ox, oy, u, 4.7, -7.8, 2.8, 2.0, '#cbd5e1');
+        // Subtle glowing emerald arcane spark on gauntlet!
+        px(ctx, ox, oy, u, 5.4, -7.4, 1.4, 1.2, '#4ade80');
       }
       return;
     }
@@ -1320,6 +1858,7 @@
     const variant = o.variant || (o.isGear5 ? 'luffy_g5' : 'luffy');
     const isGrab = Boolean(o.isGrab);
     const isKick = Boolean(o.isKick);
+    const isTail = Boolean(o.isTail);
     const whipCurve = typeof o.whipCurve === 'number' ? o.whipCurve : -68;
 
     const styles = {
@@ -1331,6 +1870,57 @@
     const thick = o.thickness || st.thick;
 
     ctx.save();
+    if (isTail) {
+      // BLACK NIKA SHADOW TAIL GRAB: sweeping curved dark furry tail coiling onto the volcano rock!
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const ctrlX = Math.round((x1 + x2) * 0.5 - Math.sign(dx || 1) * 34);
+      const ctrlY = Math.round((y1 + y2) * 0.5 + 32);
+
+      // Crimson Haki shadow trail along the tail
+      ctx.strokeStyle = st.trail;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x1), Math.round(y1));
+      ctx.quadraticCurveTo(ctrlX - 8, ctrlY + 12, Math.round(x2), Math.round(y2));
+      ctx.stroke();
+
+      // Crimson outline + sleek black furry tail shaft
+      ctx.strokeStyle = st.outline;
+      ctx.lineWidth = 13;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x1), Math.round(y1));
+      ctx.quadraticCurveTo(ctrlX, ctrlY, Math.round(x2), Math.round(y2));
+      ctx.stroke();
+
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#27272a';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Coiled tail-tip hook gripping right around the stone slab!
+      const curlDir = dx >= 0 ? 1 : -1;
+      ctx.strokeStyle = st.outline;
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.arc(Math.round(x2 + curlDir * 5), Math.round(y2 + 4), 10, Math.PI * 0.9, Math.PI * 2.25);
+      ctx.stroke();
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+
+      // Glowing crimson grip spark at the coiled tail tip!
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(Math.round(x2 - 3), Math.round(y2 - 3), 6, 6);
+      ctx.restore();
+      return;
+    }
+
     if (isKick) {
       // GOMU GOMU NO WHIP: sweeping curved rubber leg arc + glowing wind-slash motion trails!
       const ctrlX = Math.round((x1 + x2) * 0.52);
@@ -1823,6 +2413,94 @@
     ctx.restore();
   }
 
+  /**
+   * Draw Link's iconic Hylian Shield (pointed kite shield with silver rim, royal blue face,
+   * golden Triforce crest & crimson Loftwing emblem — raised via SPACE to block attacks!).
+   */
+  function drawHylianShield(ctx, cx, cy, opts) {
+    const o = opts || {};
+    const radius = o.radius || 34;
+    const time = o.time || 0;
+    const blockFlash = o.blockFlash || 0;
+    const w = radius * 0.92;
+    const h = radius * 1.18;
+
+    ctx.save();
+    ctx.translate(Math.round(cx), Math.round(cy));
+
+    // Sacred Hylian cyan-gold guard aura
+    const auraR = radius * 1.65 + Math.sin(time * 12) * 3;
+    const aura = ctx.createRadialGradient(0, 0, radius * 0.25, 0, 0, auraR);
+    aura.addColorStop(0, blockFlash > 0 ? 'rgba(255, 255, 255, 0.92)' : 'rgba(56, 189, 248, 0.55)');
+    aura.addColorStop(0.55, blockFlash > 0 ? 'rgba(250, 204, 21, 0.65)' : 'rgba(37, 99, 235, 0.30)');
+    aura.addColorStop(1, 'rgba(37, 99, 235, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Iconic kite-shaped Hylian Shield silhouette (silver steel border + royal blue face)
+    const shieldPath = (scale) => {
+      const sw = w * scale;
+      const sh = h * scale;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh);
+      ctx.lineTo(sw, -sh * 0.72);
+      ctx.lineTo(sw * 0.88, sh * 0.22);
+      ctx.lineTo(0, sh);
+      ctx.lineTo(-sw * 0.88, sh * 0.22);
+      ctx.lineTo(-sw, -sh * 0.72);
+      ctx.closePath();
+    };
+
+    // Silver outer steel rim
+    shieldPath(1.0);
+    ctx.fillStyle = blockFlash > 0 ? '#ffffff' : '#cbd5e1';
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Royal Hylian blue inner shield field
+    shieldPath(0.82);
+    ctx.fillStyle = blockFlash > 0 ? '#38bdf8' : '#1d4ed8';
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Golden 3-triangle Triforce crest at the top of the shield!
+    const drawMiniTri = (tx, ty, sz) => {
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - sz);
+      ctx.lineTo(tx - sz, ty + sz * 0.75);
+      ctx.lineTo(tx + sz, ty + sz * 0.75);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawMiniTri(0, -h * 0.42, radius * 0.16);
+    drawMiniTri(-radius * 0.17, -h * 0.19, radius * 0.16);
+    drawMiniTri(radius * 0.17, -h * 0.19, radius * 0.16);
+
+    // Crimson winged Loftwing emblem beneath the Triforce!
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.05);
+    ctx.lineTo(w * 0.56, h * 0.16);
+    ctx.lineTo(w * 0.28, h * 0.36);
+    ctx.lineTo(0, h * 0.58);
+    ctx.lineTo(-w * 0.28, h * 0.36);
+    ctx.lineTo(-w * 0.56, h * 0.16);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tiny golden lower-tip accent triangle
+    drawMiniTri(0, h * 0.70, radius * 0.12);
+
+    ctx.restore();
+  }
+
   TG.Game.Sprites = {
     drawHero,
     drawAlien,
@@ -1833,6 +2511,7 @@
     drawLightningBolt,
     drawLegendarySword,
     drawLegendaryShield,
+    drawHylianShield,
     drawVolcanoRock,
     drawStoneDoorway,
     drawTreasureChest

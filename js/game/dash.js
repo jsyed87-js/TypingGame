@@ -268,6 +268,108 @@
       p(6.6, 10.6, 2.8, 2.0, '#2563eb');
       p(7.4, 10.9, 1.0, 0.7, '#93c5fd');
       p(5.6, 13.0, 4.8, 1.0, '#7c2d12');
+    } else if (charId === 'cody') {
+      // COMMANDER CODY CUBE: White Phase II Clone Helmet with 212th Orange Visor & Black T-Visor!
+      p(0, 0, 16, 16, '#334155');
+      p(1, 1, 14, 14, '#f8fafc');
+      p(1, 1, 14, 2.4, '#f97316'); // 212th orange crown stripe
+      p(1, 4.0, 14, 2.0, '#fb923c'); // Iconic orange sun visor
+      // Classic Clone black T-visor
+      p(2.4, 6.2, 11.2, 2.4, '#0f172a');
+      p(6.8, 6.2, 2.4, 6.6, '#0f172a');
+      // Orange cheek markings & respirator chin
+      p(1.4, 10.6, 3.2, 2.2, '#f97316');
+      p(11.4, 10.6, 3.2, 2.2, '#f97316');
+      p(5.2, 13.0, 5.6, 1.8, '#475569');
+    } else if (charId === 'ronaldo') {
+      // RONALDO CUBE: Styled dark hair, crimson & green #7 jersey trim & gold accent!
+      p(0, 0, 16, 16, '#7f1d1d');
+      p(1, 1, 14, 14, '#e0ac69');
+      p(1, 1, 14, 3.8, '#292524');
+      p(3, 1, 10, 1.4, '#44403c');
+      // Determined eyes + superstar grin
+      p(3.4, 6.4, 2.6, 2.6, '#0f172a');
+      p(10.0, 6.4, 2.6, 2.6, '#0f172a');
+      p(4.2, 6.9, 1.0, 1.0, '#ffffff');
+      p(10.8, 6.9, 1.0, 1.0, '#ffffff');
+      p(4.4, 10.2, 7.2, 1.8, '#ffffff');
+      // Crimson & green #7 jersey strip at bottom
+      p(1, 12.6, 14, 2.4, '#dc2626');
+      p(1, 13.8, 14, 1.2, '#166534');
+      p(6.6, 12.6, 2.8, 1.2, '#facc15');
+    } else if (charId === 'link') {
+      // LINK CUBE: Green Hero cap, golden-blonde bangs, sharp blue eyes & golden Triforce!
+      p(0, 0, 16, 16, '#14532d');
+      p(1, 1, 14, 14, '#fde2c4');
+      p(1, 1, 14, 3.6, '#16a34a'); // Hero cap top
+      p(1, 4.2, 14, 2.2, '#facc15'); // Golden blonde bangs
+      p(1, 5.8, 2.4, 3.2, '#eab308');
+      p(12.6, 5.8, 2.4, 3.2, '#eab308');
+      // Bright blue Hero eyes
+      p(3.6, 7.2, 2.8, 2.8, '#0f172a');
+      p(9.6, 7.2, 2.8, 2.8, '#0f172a');
+      p(4.2, 7.6, 1.6, 1.8, '#2563eb');
+      p(10.2, 7.6, 1.6, 1.8, '#2563eb');
+      p(4.8, 7.8, 0.7, 0.7, '#ffffff');
+      p(10.8, 7.8, 0.7, 0.7, '#ffffff');
+      // Green tunic collar & golden Triforce emblem
+      p(1, 12.2, 14, 2.8, '#16a34a');
+      p(6.8, 12.4, 2.4, 1.2, '#facc15');
+      p(5.8, 13.6, 4.4, 1.2, '#facc15');
+    } else if (charId === 'lil_timmy') {
+      // LIL TIMMY CUBE: Colorful propeller cap (with spinning propeller on top!) & oversized glasses!
+      const spinW = 2.0 + Math.abs(Math.sin(time * 24)) * 4.5;
+      p(8 - spinW, -1.6, spinW * 2, 1.2, '#facc15');
+      p(7.2, -0.8, 1.6, 1.4, '#e2e8f0');
+      p(0, 0, 16, 16, '#1d4ed8');
+      p(1, 1, 14, 14, '#fde2c4');
+      // Colorful 3-panel propeller cap top
+      p(1, 1, 4.8, 3.6, '#ef4444');
+      p(5.8, 1, 4.4, 3.6, '#facc15');
+      p(10.2, 1, 4.8, 3.6, '#22c55e');
+      p(1, 4.2, 14, 1.2, '#2563eb');
+      // Oversized round glasses
+      p(2.2, 6.2, 5.2, 4.4, '#0f172a');
+      p(8.6, 6.2, 5.2, 4.4, '#0f172a');
+      p(7.2, 7.6, 1.6, 1.2, '#0f172a');
+      p(3.0, 7.0, 3.6, 2.8, '#e0f2fe');
+      p(9.4, 7.0, 3.6, 2.8, '#e0f2fe');
+      p(4.2, 7.6, 1.6, 1.8, '#0f172a');
+      p(10.6, 7.6, 1.6, 1.8, '#0f172a');
+      // Big goofy toothy grin!
+      p(4.4, 11.6, 7.2, 2.4, '#ffffff');
+      p(4.4, 11.6, 7.2, 0.7, '#7c2d12');
+    } else if (charId === 'omega_overlord') {
+      // OMEGA OVERLORD CUBE: Obsidian armored boss core, cyan/violet energy bands & glowing crimson eye!
+      p(0, 0, 16, 16, '#0f172a');
+      p(1, 1, 14, 14, '#1e293b');
+      p(1, 1, 14, 1.8, '#38bdf8');
+      p(1, 13.2, 14, 1.8, '#8b5cf6');
+      p(1, 6.6, 14, 2.8, '#7c3aed');
+      // Glowing crimson cyclops boss visor eye!
+      p(3.2, 4.6, 9.6, 6.8, '#020617');
+      p(3.2, 4.2, 9.6, 0.8, '#38bdf8');
+      p(3.2, 11.0, 9.6, 0.8, '#38bdf8');
+      p(5.8, 5.8, 4.4, 4.4, '#e11d48');
+      p(6.8, 6.6, 2.4, 2.4, '#fb7185');
+      p(7.2, 6.8, 1.2, 1.2, '#ffffff');
+    } else if (charId === 'dr_doom') {
+      // DOCTOR DOOM CUBE: Emerald green hood border, gleaming silver iron Doom mask, green eyes & grill!
+      p(0, 0, 16, 16, '#14532d');
+      p(1, 1, 14, 14, '#16a34a');
+      p(2.6, 2.6, 10.8, 11.4, '#0f172a');
+      p(3.2, 3.2, 9.6, 10.2, '#cbd5e1');
+      p(3.2, 3.2, 9.6, 2.0, '#f8fafc');
+      // Glowing emerald eyes inside armored eye slits
+      p(4.2, 6.2, 3.2, 2.0, '#0f172a');
+      p(8.6, 6.2, 3.2, 2.0, '#0f172a');
+      p(5.0, 6.6, 1.6, 1.2, '#4ade80');
+      p(9.4, 6.6, 1.6, 1.2, '#4ade80');
+      // Riveted iron jaw-grill bars
+      p(4.6, 10.2, 6.8, 2.2, '#475569');
+      p(5.4, 10.5, 1.0, 1.6, '#0f172a');
+      p(7.5, 10.5, 1.0, 1.6, '#0f172a');
+      p(9.6, 10.5, 1.0, 1.6, '#0f172a');
     } else if (charId === 'custom') {
       const cfg = TG.Game.Characters.getCustomHeroConfig();
       p(0, 0, 16, 16, '#0f172a');
